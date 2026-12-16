@@ -107,6 +107,8 @@ form.add label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
 form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 auto}
 .btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;padding:8px 14px;cursor:pointer;font-size:15px}
+#exOut{width:100%;font:13px/1.5 system-ui,sans-serif;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
+.exnote{margin:0;font-size:13px;color:var(--sub)}
 .btn.p{background:var(--sea);color:#fff;border-color:var(--sea)}
 .btn.r{background:var(--red);color:#fff;border-color:var(--red)}
 .foot{padding:10px 16px 60px;color:var(--sub);font-size:14px}
@@ -180,6 +182,10 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 <div class="cats" id="cats"></div>
 <h3>エリアへ移動</h3>
 <div class="jump" id="jump"></div>
+<h3>書き出す</h3>
+<button class="btn p" id="bList" type="button" style="width:100%">チェックした場所を書き出す</button>
+<p class="exnote" id="exNote">チェックした場所の一覧をコピーします。Claudeのチャットに貼ると、日程づくりに使えます。</p>
+<textarea id="exOut" readonly rows="8" hidden aria-label="書き出した一覧"></textarea>
 <h3>編集</h3>
 <div class="row"><button class="btn" id="bSort">並べ替える</button><button class="btn r" id="bAdd">＋ 場所を追加</button></div>
 </div></dialog>
@@ -234,8 +240,8 @@ function ordered(){const m=new Map(all().map(s=>[s.id,s]));const out=[];for(cons
 const cleanAddr=a=>String(a||'').replace(/（[^）]*）/g,'').trim();
 const gmap=s=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((s.name+' '+cleanAddr(s.addr)).trim());
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)}
-function copy(t){const done=()=>toast('住所をコピーしました');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>fallback(t))}else fallback(t)}
-function fallback(t){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();toast(ok?'住所をコピーしました':'コピーできませんでした。住所を長押しして選んでください')}
+function copy(t,msg,box){const done=()=>toast(msg||'住所をコピーしました');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>fallback(t,msg,box))}else fallback(t,msg,box)}
+function fallback(t,msg,box){const a=box||document.createElement('textarea');if(!box){a.value=t;document.body.appendChild(a)}a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(!box)a.remove();toast(ok?(msg||'住所をコピーしました'):box?'コピーできませんでした。下の文を長押しして選んでください':'コピーできませんでした。住所を長押しして選んでください')}
 const byId=id=>all().find(s=>s.id===id);
 const wide=()=>window.matchMedia?matchMedia('(min-width:900px)').matches:false;
 const stickyH=()=>(wide()?0:$('.mapbox').offsetHeight)+$('#bar').offsetHeight+(F.sort?$('#sortbar').offsetHeight:0);
@@ -349,6 +355,22 @@ $('#fChk').addEventListener('change',e=>{F.chk=e.target.checked;render();fitAll(
 $('#fOpen').addEventListener('change',e=>{F.open=e.target.checked;render();fitAll()});
 let qt;$('#search').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();render();fitAll()},250)});
 $('#jump').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#dSet').close();jumpRegion(b.dataset.j,false)});
+function exportText(){const ck=ordered().filter(s=>S.checked[s.id]);if(!ck.length)return '';
+const L=[`年末ドライブ旅のしおり：行きたい場所（${ck.length}か所）`];
+const regs=[...REG.map(r=>r[0]),...new Set(ck.map(s=>s.region))];const done=new Set();
+for(const r of regs){if(done.has(r))continue;done.add(r);const g=ck.filter(s=>s.region===r);if(!g.length)continue;
+L.push('',`【${r}】`);
+for(const s of g){L.push(`${NUM[s.id]}. ${s.name}${s.cat?'（'+s.cat+'）':''}`);
+if(s.y4)L.push(`   12/29〜1/1の営業：${s.y4}`);
+if(s.days)L.push(`   年末年始：${s.days}`);
+if(s.status&&s.status!=='営業中')L.push(`   状態：${s.status}`);
+if(s.addr)L.push(`   住所：${cleanAddr(s.addr)}${s.custom?'':s.prec==='ok'?'':s.prec==='approx'?'（おおよその位置）':'（場所は未確認）'}`);
+if(s.lat!=null)L.push(`   位置：${(+s.lat).toFixed(5)}, ${(+s.lon).toFixed(5)}`);
+if(s.custom&&s.note)L.push(`   メモ：${s.note}`)}}
+return L.join('\n')}
+$('#bList').addEventListener('click',()=>{const t=exportText();const o=$('#exOut');
+if(!t){o.hidden=true;$('#exNote').textContent='まだチェックした場所がありません。カードの「行きたい」にチェックしてから押してください。';return}
+o.value=t;o.hidden=false;$('#exNote').textContent='下の文をコピーしました。うまく貼れないときは、下の文を長押しして全部選んでからコピーしてください。';copy(t,'チェックした場所をコピーしました',o)});
 $('#bSort').addEventListener('click',()=>{F.sort=true;$('#dSet').close();render();window.scrollTo({top:0});toast('↑↓で順番を変えられます')});
 $('#sortEnd').addEventListener('click',()=>{F.sort=false;render();toast('並べ替えを終えました')});
 
