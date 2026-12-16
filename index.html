@@ -101,6 +101,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .catrow button{border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:4px 12px;min-height:36px;cursor:pointer;font-size:13px;color:inherit}
 .ph .cat i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--k);margin-right:5px;vertical-align:0}
 .jump .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--c)}
+.fg{display:grid;gap:6px}.fg>span{font-size:14px;color:var(--sub)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;min-height:40px;font-size:14px;color:inherit;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--sea);border-color:var(--sea);color:#fff}
+.seg button.zero:not([aria-pressed="true"]){opacity:.45}
+.seg small,.fbar small{font-size:12px;opacity:.8;margin-left:4px}
+.sheet h3 .clr{margin-left:8px;border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:3px 12px;min-height:32px;font-size:13px;color:var(--ink);cursor:pointer;vertical-align:middle}
+.fbar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;background:var(--card);border:1.5px solid var(--sea);border-radius:14px;padding:8px 10px;font-size:14px;line-height:1.5}
+.fbar b{color:var(--sea)}
+.fbar .fs{flex:1 1 200px}
+.fbar button{border:1.5px solid var(--line);background:var(--bg);border-radius:99px;padding:4px 14px;min-height:36px;font-size:14px;color:inherit;cursor:pointer}
+.fbar button.p{background:var(--sea);border-color:var(--sea);color:#fff}
 #search{width:100%;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font-size:16px}
 form.add{padding:20px;display:grid;gap:12px}
 form.add label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
@@ -160,6 +172,7 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 <button class="nav" id="prev" aria-label="前のエリア">‹</button>
 <button class="here" id="here" aria-label="エリアを選ぶ"><b id="hereName">金沢・石川</b><small id="hereSub">左右にスワイプで次のエリア</small></button>
 <button class="nav" id="next" aria-label="次のエリア">›</button>
+<button class="gear" id="find" aria-label="さがす・しぼりこむ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
 <button class="gear" id="gear" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div>
 <div class="sortbar" id="sortbar" hidden>並べ替え中：↑↓で順番を変えられます<button id="sortEnd">終える</button></div>
@@ -181,7 +194,20 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 </div>
 
 <dialog id="dSet"><div class="sheet">
-<h2>設定<button class="btn" id="setClose">閉じる</button></h2>
+<h2>さがす・設定<button class="btn" id="setClose">閉じる</button></h2>
+<h3>しぼりこみ<button type="button" class="clr" id="fClear">すべて解除</button></h3>
+<input id="search" type="search" enterkeyhint="search" placeholder="名前・種類・住所・ひとことでさがす（例：レコード、銭湯、尾道）" aria-label="さがす">
+<div class="fg"><span>どこから</span><div class="seg" data-f="src"><button type="button" data-v="all">すべて</button><button type="button" data-v="base">元のリスト</button><button type="button" data-v="mine">自分で追加</button></div></div>
+<div class="fg"><span>行きたい</span><div class="seg" data-f="chk"><button type="button" data-v="all">すべて</button><button type="button" data-v="yes">チェックした</button><button type="button" data-v="no">まだ</button></div></div>
+<div class="fg"><span>12/29〜1/1の営業</span><div class="seg" data-f="open"><button type="button" data-v="all">すべて</button><button type="button" data-v="o">開いている ○</button><button type="button" data-v="nx">休み以外 ○？</button><button type="button" data-v="x">休み ×</button></div></div>
+<div class="fg"><span>写真</span><div class="seg" data-f="photo"><button type="button" data-v="all">すべて</button><button type="button" data-v="yes">写真あり</button><button type="button" data-v="no">写真なし</button></div></div>
+<div class="fg"><span>確認の状態</span><div class="seg" data-f="stat"><button type="button" data-v="all">すべて</button><button type="button" data-v="need">要確認・休館中だけ</button><button type="button" data-v="ok">それ以外</button></div></div>
+<h3>種類（ピンの色）</h3>
+<div class="catrow">タップで表示・非表示<button type="button" id="catAll">ぜんぶ表示</button><button type="button" id="catNone">ぜんぶ消す</button></div>
+<div class="cats" id="cats"></div>
+<h3>エリア</h3>
+<div class="catrow">タップで表示・非表示<button type="button" id="regAll">ぜんぶ表示</button><button type="button" id="regNone">ぜんぶ消す</button></div>
+<div class="cats" id="regs"></div>
 <h3>カードに出す項目</h3>
 <label class="opt"><input type="checkbox" data-ui="addr">住所と位置の確かさ</label>
 <label class="opt"><input type="checkbox" data-ui="days">年末年始の営業の詳しい日にち</label>
@@ -190,13 +216,8 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 <label class="opt" style="margin-top:-6px"><input type="checkbox" id="allOn">ぜんぶ出す</label>
 <h3>地図</h3>
 <label class="opt"><input type="checkbox" data-ui="follow">スクロールに合わせて地図を動かす<small>見ているカードのピンへ地図が自動で移ります</small></label>
-<h3>しぼりこみ</h3>
-<input id="search" type="search" placeholder="名前や種類でさがす（例：レコード、銭湯）" aria-label="さがす">
-<label class="opt"><input type="checkbox" id="fChk">チェックした所だけ表示</label>
-<label class="opt"><input type="checkbox" id="fOpen">12/29〜1/1も開いている所だけ表示</label>
-<h3>種類（ピンの色）</h3>
-<div class="catrow">タップで表示・非表示<button type="button" id="catAll">ぜんぶ表示</button><button type="button" id="catNone">ぜんぶ消す</button></div>
-<div class="cats" id="cats"></div>
+<h3>地図</h3>
+<label class="opt"><input type="checkbox" data-ui="follow">スクロールに合わせて地図を動かす<small>見ているカードのピンへ地図が自動で移ります</small></label>
 <h3>エリアへ移動</h3>
 <div class="jump" id="jump"></div>
 <h3>書き出す</h3>
@@ -252,12 +273,17 @@ const KC=s=>CGC[grp(s.cat)];
 const KEY='shiori-nenmatsu-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const UI0={addr:false,days:false,note:false,st:false,follow:true,hide:[]};
+const UI0={addr:false,days:false,note:false,st:false,follow:true,hide:[],f:null};
+const FD={src:'all',chk:'all',open:'all',photo:'all',stat:'all'};
+const FV={src:['all','base','mine'],chk:['all','yes','no'],open:['all','o','nx','x'],photo:['all','yes','no'],stat:['all','need','ok']};
 let S={checked:{},order:[],custom:[],ui:{...UI0}};
-function load(t){return{checked:t.checked||{},order:Array.isArray(t.order)?t.order:[],custom:Array.isArray(t.custom)?t.custom.filter(x=>x&&x.id&&x.name).map(x=>{const y={...x,custom:true};if(y.photo&&!(/^https:\/\//.test(y.photo.src||'')&&/^https:\/\//.test(y.photo.url||'')))delete y.photo;return y}):[],ui:{...UI0,...(t.ui||{}),hide:Array.isArray(t.ui&&t.ui.hide)?t.ui.hide.filter(x=>CGC[x]):[]}}}
+function load(t){return{checked:t.checked||{},order:Array.isArray(t.order)?t.order:[],custom:Array.isArray(t.custom)?t.custom.filter(x=>x&&x.id&&x.name).map(x=>{const y={...x,custom:true};if(y.photo&&!(/^https:\/\//.test(y.photo.src||'')&&/^https:\/\//.test(y.photo.url||'')))delete y.photo;return y}):[],ui:{...UI0,...(t.ui||{}),hide:Array.isArray(t.ui&&t.ui.hide)?t.ui.hide.filter(x=>CGC[x]):[],f:cleanF(t.ui&&t.ui.f)}}}
+function cleanF(f){f=f&&typeof f==='object'?f:{};const o={};for(const k in FD)o[k]=FV[k].includes(f[k])?f[k]:FD[k];o.q=typeof f.q==='string'?f.q.slice(0,80):'';o.rhide=Array.isArray(f.rhide)?f.rhide.filter(x=>typeof x==='string'):[];return o}
 try{const t=JSON.parse(localStorage.getItem(KEY)||'null');if(t&&typeof t==='object')S=load(t)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-let F={chk:false,open:false,q:'',sort:false};
+let F={...cleanF(S.ui.f),sort:false};
+const saveF=()=>{const{sort,...f}=F;S.ui.f=f;save()};
+const fActive=()=>Object.keys(FD).some(k=>F[k]!==FD[k])||!!F.q||F.rhide.length>0||S.ui.hide.length>0;
 const all=()=>[...BASE,...S.custom];
 function ordered(){const m=new Map(all().map(s=>[s.id,s]));const out=[];for(const id of S.order){if(m.has(id)){out.push(m.get(id));m.delete(id)}}return out.concat([...m.values()])}
 const cleanAddr=a=>String(a||'').replace(/（[^）]*）/g,'').trim();
@@ -270,7 +296,16 @@ const wide=()=>window.matchMedia?matchMedia('(min-width:900px)').matches:false;
 const stickyH=()=>(wide()?0:$('.mapbox').offsetHeight)+$('#bar').offsetHeight+(F.sort?$('#sortbar').offsetHeight:0);
 function scrollToEl(el,smooth){const y=el.getBoundingClientRect().top+window.scrollY-stickyH()-8;window.scrollTo({top:Math.max(0,y),behavior:smooth?'smooth':'auto'})}
 
-function visible(s){if(S.ui.hide.length&&S.ui.hide.includes(grp(s.cat)))return false;if(F.chk&&!S.checked[s.id])return false;if(F.open&&s.y4!=='○')return false;if(F.q){const t=(s.name+s.cat+s.note+(s.hl||'')+s.addr+s.region).toLowerCase();if(!t.includes(F.q.toLowerCase()))return false}return true}
+function pass(s,k){const v=F[k];if(v==='all')return true;
+if(k==='src')return v==='mine'?!!s.custom:!s.custom;
+if(k==='chk')return v==='yes'?!!S.checked[s.id]:!S.checked[s.id];
+if(k==='open'){const y=s.y4||'？';return v==='o'?y==='○':v==='nx'?y!=='×':y==='×'}
+if(k==='photo')return v==='yes'?!!s.photo:!s.photo;
+if(k==='stat'){const w=warnOf(s);return v==='need'?!!w:!w}
+return true}
+const norm=x=>String(x||'').toLowerCase().normalize('NFKC');
+function hitQ(s){const t=norm([s.name,s.cat,s.note,s.hl,s.addr,s.region,s.days,s.status,s.memo].join(' '));return norm(F.q).split(/\s+/).filter(Boolean).every(w=>t.includes(w))}
+function visible(s,skip){if(skip!=='cat'&&S.ui.hide.includes(grp(s.cat)))return false;if(skip!=='reg'&&F.rhide.includes(s.region))return false;for(const k in FD)if(k!==skip&&!pass(s,k))return false;if(skip!=='q'&&F.q&&!hitQ(s))return false;return true}
 const precTag=s=>s.custom?(s.lat!=null?(s.from?'<span class="tag ap">住所と位置は地図データから</span>':'<span class="tag ap">位置は自分で指定</span>'):''):s.prec==='ok'?'<span class="tag ok">番地まで確認</span>':s.prec==='approx'?'<span class="tag ap">おおよその位置</span>':'<span class="tag un">場所は未確認</span>';
 const y4c={'○':'o','×':'x','？':'q'};
 const warnOf=s=>{const t=s.status||'';if(/休館中/.test(t))return '休館中';if(/^要確認|^未確認/.test(t))return '要確認';return ''};
@@ -300,16 +335,26 @@ ${s.custom?`<button data-del="${esc(s.id)}">削除</button>`:''}
 let NUM={},VIS=[],REGS=[],active=null;
 function applyUI(){const l=$('#list');for(const k of ['addr','days','note','st'])l.classList.toggle('show-'+k,!!S.ui[k]);
 document.querySelectorAll('[data-ui]').forEach(i=>i.checked=!!S.ui[i.dataset.ui]);$('#allOn').checked=['addr','days','note','st'].every(k=>S.ui[k]);
-$('#gear').classList.toggle('on',F.chk||F.open||!!F.q||S.ui.hide.length>0);renderCats()}
-function renderCats(){const cnt={};for(const s of ordered())cnt[grp(s.cat)]=(cnt[grp(s.cat)]||0)+1;
-$('#cats').innerHTML=CG.filter(([g])=>cnt[g]).map(([g,c])=>`<label style="--c:${c}"><input type="checkbox" data-cg="${esc(g)}"${S.ui.hide.includes(g)?'':' checked'}><span class="dot"></span>${esc(g)}<small>${cnt[g]}</small></label>`).join('')}
+$('#gear').classList.toggle('on',fActive());$('#find').classList.toggle('on',fActive());renderCats();renderF()}
+function renderCats(){const L=ordered(),cnt={},has={};for(const s of L){const g=grp(s.cat);has[g]=1;if(visible(s,'cat'))cnt[g]=(cnt[g]||0)+1}
+$('#cats').innerHTML=CG.filter(([g])=>has[g]).map(([g,c])=>`<label style="--c:${c}"><input type="checkbox" data-cg="${esc(g)}"${S.ui.hide.includes(g)?'':' checked'}><span class="dot"></span>${esc(g)}<small>${cnt[g]||0}</small></label>`).join('');
+const rc={},rh={};for(const s of L){rh[s.region]=1;if(visible(s,'reg'))rc[s.region]=(rc[s.region]||0)+1}
+$('#regs').innerHTML=REG.filter(([r])=>rh[r]).map(([r,c])=>`<label style="--c:${c}"><input type="checkbox" data-rg="${esc(r)}"${F.rhide.includes(r)?'':' checked'}><span class="dot"></span>${esc(r)}<small>${rc[r]||0}</small></label>`).join('')}
+function renderF(){const L=ordered();document.querySelectorAll('.seg').forEach(g=>{const k=g.dataset.f;const base=L.filter(s=>visible(s,k));const keep=F[k];
+g.querySelectorAll('button').forEach(b=>{F[k]=b.dataset.v;const n=base.filter(s=>pass(s,k)).length;b.setAttribute('aria-pressed',b.dataset.v===keep?'true':'false');b.classList.toggle('zero',n===0);const lab=b.dataset.l||(b.dataset.l=b.textContent);b.innerHTML=esc(lab)+`<small>${n}</small>`});F[k]=keep})}
+const FL={src:{base:'元のリスト',mine:'自分で追加'},chk:{yes:'チェックした',no:'チェックまだ'},open:{o:'12/29〜1/1 開いている',nx:'12/29〜1/1 休み以外',x:'12/29〜1/1 休み'},photo:{yes:'写真あり',no:'写真なし'},stat:{need:'要確認・休館中',ok:'確認の状態 問題なし'}};
+function fSummary(){const p=[];if(F.q)p.push('「'+F.q+'」');for(const k in FD)if(F[k]!==FD[k])p.push(FL[k][F[k]]);
+const regs=[...new Set(ordered().map(s=>s.region))];if(F.rhide.length){const on=regs.filter(r=>!F.rhide.includes(r));p.push(on.length&&on.length<=3?on.join('・'):'エリア '+on.length+'/'+regs.length)}
+if(S.ui.hide.length){const gs=[...new Set(ordered().map(s=>grp(s.cat)))];const on=gs.filter(g=>!S.ui.hide.includes(g));p.push(on.length&&on.length<=3?on.join('・'):'種類 '+on.length+'/'+gs.length)}
+return p}
 function render(){const list=ordered();NUM={};list.forEach((s,i)=>NUM[s.id]=i+1);
 VIS=list.filter(visible);let h='';
 if(F.sort){h=VIS.map(s=>card(s,NUM[s.id])).join('')}
 else{const sorted=[];for(const [r] of REG){const g=VIS.filter(s=>s.region===r);if(!g.length)continue;sorted.push(...g);h+=`<div class="rh" id="r-${esc(r)}" data-r="${esc(r)}" style="--c:${COL[r]}"><h2>${esc(r)}</h2><small>${g.length}か所</small></div>`+g.map(s=>card(s,NUM[s.id])).join('')}
 const other=VIS.filter(s=>!COL[s.region]);sorted.push(...other);if(other.length)h+=other.map(s=>card(s,NUM[s.id])).join('');VIS=sorted}
 REGS=[...new Set(VIS.map(s=>s.region))];
-$('#list').innerHTML=h||'<p class="empty">条件に合う場所がありません</p>';
+const fb=fActive()?`<div class="fbar"><span class="fs"><b>しぼりこみ中 ${VIS.length}か所</b>：${esc(fSummary().join('／'))}</span><button type="button" class="p" data-fedit="1">変える</button><button type="button" data-foff="1">解除</button></div>`:'';
+$('#list').innerHTML=fb+(h||'<p class="empty">条件に合う場所がありません</p>');
 $('#list').classList.toggle('sorting',F.sort);$('#sortbar').hidden=!F.sort;
 $('#nAll').textContent=list.length;$('#nChk').textContent=list.filter(s=>S.checked[s.id]).length;$('#nShow').textContent=VIS.length;
 renderJump();applyUI();drawPins(VIS);active=null;onScroll()}
@@ -357,7 +402,7 @@ function move(id,d){const o=ordered().map(s=>s.id);const vis=VIS.map(s=>s.id);co
 const a=o.indexOf(id);o.splice(a,1);const b=o.indexOf(vis[tj]);o.splice(d>0?b+1:b,0,id);S.order=o;save();render();const e=document.getElementById('c-'+id);if(e)scrollToEl(e,false)}
 $('#list').addEventListener('change',e=>{const id=e.target.dataset.chk;if(!id)return;if(e.target.checked)S.checked[id]=true;else delete S.checked[id];save();
 const c=document.getElementById('c-'+id);if(c)c.classList.toggle('on',e.target.checked);$('#nChk').textContent=ordered().filter(s=>S.checked[s.id]).length;
-if(F.chk)render();else markPin(id)});
+if(F.chk!=='all'||F.stat!=='all')render();else{markPin(id);renderF()}});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.copy){copy(cleanAddr(byId(d.copy).addr))}
 else if(d.up)move(d.up,-1);else if(d.dn)move(d.dn,1);
@@ -366,8 +411,16 @@ else if(d.del){if(b.dataset.sure){S.custom=S.custom.filter(x=>x.id!==d.del);dele
 $('#list').addEventListener('click',e=>{const f=e.target.closest('.ph');if(!f||e.target.closest('a'))return;const id=f.closest('.card').dataset.id;const s=byId(id);if(s&&s.lat!=null&&map){map.flyTo([s.lat,s.lon],Math.max(map.getZoom(),13),{duration:.8});setTimeout(()=>pins[id]&&pins[id].openPopup(),850)}});
 
 // settings
-function openSet(){$('#search').value=F.q;$('#fChk').checked=F.chk;$('#fOpen').checked=F.open;applyUI();$('#dSet').showModal()}
-$('#gear').addEventListener('click',openSet);
+function openSet(focus){$('#search').value=F.q;applyUI();$('#dSet').showModal();$('#dSet').scrollTop=0;if(focus)setTimeout(()=>$('#search').focus(),60)}
+function clearF(){for(const k in FD)F[k]=FD[k];F.q='';F.rhide=[];S.ui.hide=[];$('#search').value='';saveF();render();fitAll()}
+$('#gear').addEventListener('click',()=>openSet(false));
+$('#find').addEventListener('click',()=>openSet(true));
+$('#fClear').addEventListener('click',()=>{clearF();toast('しぼりこみを解除しました')});
+document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;F[g.dataset.f]=b.dataset.v;saveF();render();fitAll()}));
+$('#regs').addEventListener('change',e=>{const r=e.target.dataset.rg;if(!r)return;const h=new Set(F.rhide);e.target.checked?h.delete(r):h.add(r);F.rhide=[...h];saveF();render();fitAll()});
+$('#regAll').addEventListener('click',()=>{F.rhide=[];saveF();render();fitAll()});
+$('#regNone').addEventListener('click',()=>{F.rhide=REG.map(x=>x[0]);saveF();render();toast('エリアをえらぶと表示されます')});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.fedit)openSet(false);else if(b.dataset.foff){clearF();toast('しぼりこみを解除しました')}});
 $('#setClose').addEventListener('click',()=>$('#dSet').close());
 $('#dSet').addEventListener('click',e=>{if(e.target===$('#dSet'))$('#dSet').close()});
 $('#cats').addEventListener('change',e=>{const g=e.target.dataset.cg;if(!g)return;const h=new Set(S.ui.hide);e.target.checked?h.delete(g):h.add(g);S.ui.hide=[...h];save();render();fitAll()});
@@ -375,9 +428,7 @@ $('#catAll').addEventListener('click',()=>{S.ui.hide=[];save();render();fitAll()
 $('#catNone').addEventListener('click',()=>{S.ui.hide=CG.map(x=>x[0]);save();render();toast('種類をえらぶと表示されます')});
 document.querySelectorAll('[data-ui]').forEach(i=>i.addEventListener('change',()=>{S.ui[i.dataset.ui]=i.checked;save();applyUI();if(i.dataset.ui==='follow'&&i.checked&&active)panTo(active)}));
 $('#allOn').addEventListener('change',e=>{for(const k of ['addr','days','note','st'])S.ui[k]=e.target.checked;save();applyUI()});
-$('#fChk').addEventListener('change',e=>{F.chk=e.target.checked;render();fitAll()});
-$('#fOpen').addEventListener('change',e=>{F.open=e.target.checked;render();fitAll()});
-let qt;$('#search').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();render();fitAll()},250)});
+let qt;$('#search').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();saveF();render();fitAll()},250)});
 $('#jump').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#dSet').close();jumpRegion(b.dataset.j,false)});
 function exportText(){const ck=ordered().filter(s=>S.checked[s.id]);if(!ck.length)return '';
 const L=[`年末ドライブ旅のしおり：行きたい場所（${ck.length}か所）`];
