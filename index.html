@@ -127,6 +127,21 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 .list{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.srch{display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--bg);border:1.5px solid var(--line)}
+.sr{display:flex;gap:8px}.sr input{flex:1;min-width:0}.sr .btn{flex:none}
+.cands{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cands button{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;align-items:start;width:100%;text-align:left;padding:8px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.cands button[aria-pressed=true]{border-color:var(--sea);box-shadow:0 0 0 2px var(--sea)}
+.thumb{width:88px;height:88px;border-radius:9px;overflow:hidden;position:relative;background:var(--sea2)}
+.thumb>img{width:100%;height:100%;object-fit:cover;display:block}
+.tm{position:absolute;left:50%;top:50%}
+.tm img,.ph .tm img{position:absolute;width:256px;height:256px;max-width:none;object-fit:fill}
+.mdot{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--red);border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.cn{font-weight:700;font-size:15px;line-height:1.3;display:block}
+.ck{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;margin:3px 0;background:var(--sea2);color:var(--ink)}
+.ca,.cd{display:block;font-size:13px;line-height:1.4;color:var(--sub)}
+.cd{color:var(--ink)}
+.csrc{display:block;font-size:11px;color:var(--sub);margin-top:2px}
 </style>
 </head>
 <body>
@@ -192,6 +207,12 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 
 <dialog id="dAdd"><form class="add" method="dialog" id="fAdd">
 <h2 style="margin:0">場所を追加</h2>
+<div class="srch">
+<label for="qPlace" style="display:block">名前でさがす（例：金沢 もっきりや）</label>
+<div class="sr"><input id="qPlace" type="search" enterkeyhint="search" maxlength="80" autocomplete="off"><button type="button" class="btn p" id="bFind">さがす</button></div>
+<p class="exnote" id="findMsg" aria-live="polite">候補を選ぶと、名前・住所・種類・地図の位置が下の欄に入ります。見つからないときは手で入れてください。</p>
+<ul class="cands" id="cands"></ul>
+</div>
 <label>名前<input name="name" required maxlength="80"></label>
 <label>住所（Googleマップの検索に使います）<input name="addr" maxlength="160"></label>
 <label>地域<select name="region" id="selRegion"></select></label>
@@ -231,7 +252,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const UI0={addr:false,days:false,note:false,st:false,follow:true,hide:[]};
 let S={checked:{},order:[],custom:[],ui:{...UI0}};
-function load(t){return{checked:t.checked||{},order:Array.isArray(t.order)?t.order:[],custom:Array.isArray(t.custom)?t.custom.filter(x=>x&&x.id&&x.name).map(x=>({...x,custom:true})):[],ui:{...UI0,...(t.ui||{}),hide:Array.isArray(t.ui&&t.ui.hide)?t.ui.hide.filter(x=>CGC[x]):[]}}}
+function load(t){return{checked:t.checked||{},order:Array.isArray(t.order)?t.order:[],custom:Array.isArray(t.custom)?t.custom.filter(x=>x&&x.id&&x.name).map(x=>{const y={...x,custom:true};if(y.photo&&!(/^https:\/\//.test(y.photo.src||'')&&/^https:\/\//.test(y.photo.url||'')))delete y.photo;return y}):[],ui:{...UI0,...(t.ui||{}),hide:Array.isArray(t.ui&&t.ui.hide)?t.ui.hide.filter(x=>CGC[x]):[]}}}
 try{const t=JSON.parse(localStorage.getItem(KEY)||'null');if(t&&typeof t==='object')S=load(t)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let F={chk:false,open:false,q:'',sort:false};
@@ -248,12 +269,13 @@ const stickyH=()=>(wide()?0:$('.mapbox').offsetHeight)+$('#bar').offsetHeight+(F
 function scrollToEl(el,smooth){const y=el.getBoundingClientRect().top+window.scrollY-stickyH()-8;window.scrollTo({top:Math.max(0,y),behavior:smooth?'smooth':'auto'})}
 
 function visible(s){if(S.ui.hide.length&&S.ui.hide.includes(grp(s.cat)))return false;if(F.chk&&!S.checked[s.id])return false;if(F.open&&s.y4!=='○')return false;if(F.q){const t=(s.name+s.cat+s.note+(s.hl||'')+s.addr+s.region).toLowerCase();if(!t.includes(F.q.toLowerCase()))return false}return true}
-const precTag=s=>s.custom?(s.lat!=null?'<span class="tag ap">位置は自分で指定</span>':''):s.prec==='ok'?'<span class="tag ok">番地まで確認</span>':s.prec==='approx'?'<span class="tag ap">おおよその位置</span>':'<span class="tag un">場所は未確認</span>';
+const precTag=s=>s.custom?(s.lat!=null?(s.from?'<span class="tag ap">住所と位置は地図データから</span>':'<span class="tag ap">位置は自分で指定</span>'):''):s.prec==='ok'?'<span class="tag ok">番地まで確認</span>':s.prec==='approx'?'<span class="tag ap">おおよその位置</span>':'<span class="tag un">場所は未確認</span>';
 const y4c={'○':'o','×':'x','？':'q'};
 const warnOf=s=>{const t=s.status||'';if(/休館中/.test(t))return '休館中';if(/^要確認|^未確認/.test(t))return '要確認';return ''};
 function card(s,n){const c=KC(s);const on=!!S.checked[s.id];
 let fig;if(s.photo){const p=s.photo;fig=`<img src="${esc(p.src)}" alt="${esc(s.name+'：'+(p.what||''))}" loading="lazy" width="${p.w}" height="${p.h}"><a class="cr" href="${esc(p.url)}" target="_blank" rel="noopener">写真：${esc(p.by)} / ${esc(p.lic)}</a>`}
 else if(s.mapimg){fig=`<img src="${esc(s.mapimg)}" alt="${esc(s.name)}のまわりの地図" loading="lazy" width="640" height="400"><span class="nophoto">写真なし・まわりの地図</span><span class="cr">地図 © OpenStreetMap contributors</span>`}
+else if(s.custom&&s.lat!=null){fig=`${tiles(s.lat,s.lon,16,330,260)}<span class="mdot"></span><span class="nophoto">写真なし・まわりの地図</span><span class="cr">地図 © OpenStreetMap contributors</span>`}
 else fig=`<span class="nophoto">写真なし</span>`;
 const w=warnOf(s);
 const st=[s.status&&s.status!=='営業中'?'状態：'+s.status:'',s.memo?'メモ：'+s.memo:''].filter(Boolean);
@@ -393,18 +415,92 @@ const groups={};for(const l of LAYERS){const o=L.imageOverlay('map/'+l.n+'.jpg',
 groups[7].forEach(o=>o.addTo(map));
 const sw=()=>{const z=map.getZoom(),vb=map.getBounds().pad(.5);for(const [lz,arr] of Object.entries(groups)){if(lz==7)continue;const zon=(lz==9&&z>=8)||(lz==12&&z>=10.5)||(lz==16&&z>=13);arr.forEach(o=>{const show=zon&&(lz==9||vb.intersects(o.getBounds()));show?(map.hasLayer(o)||o.addTo(map)):(map.hasLayer(o)&&o.remove())})}};
 map.on('zoomend moveend',sw);
-map.on('click',e=>{if(!pick)return;pick.lat=+e.latlng.lat.toFixed(6);pick.lon=+e.latlng.lng.toFixed(6);if(pickMarker)pickMarker.remove();pickMarker=L.marker(e.latlng,{icon:L.divIcon({className:'pin pick',html:'<span>＋</span>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(map);
+map.on('click',e=>{if(!pick)return;delete pick.from;pick.lat=+e.latlng.lat.toFixed(6);pick.lon=+e.latlng.lng.toFixed(6);if(pickMarker)pickMarker.remove();pickMarker=L.marker(e.latlng,{icon:L.divIcon({className:'pin pick',html:'<span>＋</span>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(map);
 $('#pickInfo').textContent='地図の位置：決めました（'+pick.lat.toFixed(4)+', '+pick.lon.toFixed(4)+'）';$('#dAdd').showModal()});
 render();fitAll();sw()}
 
 // add
 let draft={};
-$('#bAdd').addEventListener('click',()=>{draft={};$('#fAdd').reset();$('#pickInfo').textContent='地図の位置：まだ決めていません';$('#dSet').close();$('#dAdd').showModal()});
+$('#bAdd').addEventListener('click',()=>{draft={};$('#fAdd').reset();$('#cands').innerHTML='';$('#findMsg').textContent=FIND0;$('#pickInfo').textContent='地図の位置：まだ決めていません';$('#dSet').close();$('#dAdd').showModal()});
 $('#bCancel').addEventListener('click',()=>{pick=null;if(pickMarker){pickMarker.remove();pickMarker=null}$('#dAdd').close()});
 $('#bPick').addEventListener('click',()=>{if(!map){toast('地図が読み込めていません');return}pick=draft;$('#dAdd').close();window.scrollTo({top:0});toast('地図の上で場所をタップしてください')});
 $('#fAdd').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const name=String(f.get('name')||'').trim();if(!name)return;
-const s={id:'u'+Date.now().toString(36),custom:true,name,addr:String(f.get('addr')||'').trim(),region:String(f.get('region')||'追加した場所'),cat:String(f.get('cat')||'').trim(),note:String(f.get('note')||'').trim(),lat:draft.lat??null,lon:draft.lon??null,y4:'',days:'',status:'',memo:''};
+const s={id:'u'+Date.now().toString(36),custom:true,name,addr:String(f.get('addr')||'').trim(),region:String(f.get('region')||'追加した場所'),cat:String(f.get('cat')||'').trim(),note:String(f.get('note')||'').trim(),lat:draft.lat??null,lon:draft.lon??null,y4:'',days:'',status:'',memo:''};if(draft.photo)s.photo=draft.photo;if(draft.from&&draft.lat!=null)s.from=draft.from;
 S.custom.push(s);save();pick=null;if(pickMarker){pickMarker.remove();pickMarker=null}$('#dAdd').close();render();toast('追加しました');const c=document.getElementById('c-'+s.id);if(c){quietUntil=0;scrollToEl(c,false)}});
+
+// tiles around a point (OpenStreetMap)
+function tiles(lat,lon,z,hw,hh){const n=2**z,px=(lon+180)/360*n*256,sl=Math.sin(lat*Math.PI/180),py=(.5-Math.log((1+sl)/(1-sl))/(4*Math.PI))*n*256;let h='';
+for(let tx=Math.floor((px-hw)/256);tx<=Math.floor((px+hw)/256);tx++)for(let ty=Math.floor((py-hh)/256);ty<=Math.floor((py+hh)/256);ty++){if(ty<0||ty>=n)continue;const x=((tx%n)+n)%n;
+h+=`<img src="https://tile.openstreetmap.org/${z}/${x}/${ty}.png" alt="" loading="lazy" style="left:${Math.round(tx*256-px)}px;top:${Math.round(ty*256-py)}px">`}
+return `<div class="tm" aria-hidden="true">${h}</div>`}
+document.addEventListener('error',e=>{const i=e.target;if(!(i instanceof HTMLImageElement))return;if(i.closest('.tm')){i.remove();return}
+if(i.closest('.thumb')){i.remove();return}
+const f=i.closest('.ph');if(f&&/^https:/.test(i.getAttribute('src')||'')){i.remove();const c=f.querySelector('a.cr');if(c)c.remove();if(!f.querySelector('.nophoto'))f.insertAdjacentHTML('afterbegin','<span class="nophoto">写真を読み込めませんでした</span>')}},true);
+
+// search places by name
+const FIND0='候補を選ぶと、名前・住所・種類・地図の位置が下の欄に入ります。見つからないときは手で入れてください。';
+const HUB='https://simohour.github.io/nenmatsu-shiori/';
+const TY={'amenity/cafe':'カフェ','amenity/restaurant':'飲食店','amenity/fast_food':'軽食の店','amenity/food_court':'フードコート','amenity/bar':'バー','amenity/pub':'飲み屋','amenity/biergarten':'飲み屋','amenity/nightclub':'クラブ','amenity/ice_cream':'アイスの店','amenity/theatre':'劇場','amenity/cinema':'映画館','amenity/arts_centre':'アートスペース','amenity/public_bath':'銭湯・温泉','amenity/library':'図書館','amenity/place_of_worship':'寺・神社など','amenity/marketplace':'市場','amenity/music_venue':'ライブハウス','amenity/events_venue':'会場','amenity/ferry_terminal':'フェリー乗り場','amenity/parking':'駐車場','amenity/fuel':'ガソリンスタンド',
+'tourism/museum':'博物館・美術館','tourism/gallery':'ギャラリー','tourism/attraction':'名所','tourism/viewpoint':'景色のよい所（展望）','tourism/hotel':'宿（ホテル・旅館）','tourism/guest_house':'宿','tourism/hostel':'宿','tourism/motel':'宿','tourism/artwork':'アート作品','tourism/theme_park':'遊園地','tourism/zoo':'動物園','tourism/aquarium':'水族館','tourism/camp_site':'キャンプ場','tourism/information':'案内所',
+'shop/music':'レコード・CD店','shop/books':'本屋','shop/second_hand':'古道具・古着の店','shop/antiques':'骨董店','shop/bakery':'パン屋','shop/confectionery':'菓子店','shop/pastry':'菓子店','shop/seafood':'魚屋','shop/alcohol':'酒屋','shop/clothes':'服屋','shop/coffee':'コーヒー豆の店','shop/tea':'お茶の店','shop/deli':'惣菜店','shop/supermarket':'スーパー','shop/convenience':'コンビニ','shop/gift':'みやげ物店','shop/craft':'工芸品の店','shop/art':'アート作品の店','shop/musical_instrument':'楽器店',
+'leisure/park':'公園','leisure/garden':'庭園','leisure/sports_centre':'運動施設','leisure/water_park':'プール','leisure/resort':'リゾート','historic/castle':'城','historic/monument':'記念碑','historic/memorial':'記念碑','historic/ruins':'遺跡','historic/archaeological_site':'遺跡','natural/beach':'景色のよい所（浜）','natural/peak':'山','natural/hot_spring':'温泉','railway/station':'駅（鉄道）','highway/rest_area':'休憩所','highway/services':'サービスエリア'};
+const CAT1={amenity:'施設',tourism:'名所',shop:'店',leisure:'公園など',historic:'史跡（名所）',natural:'景色・自然',place:'地名',highway:'道',railway:'鉄道',building:'建物',office:'事務所',craft:'工房'};
+const CUI={ramen:'ラーメン',sushi:'寿司',japanese:'和食',noodle:'めん類',soba:'そば',udon:'うどん',coffee_shop:'コーヒー',curry:'カレー',seafood:'海鮮',yakitori:'焼き鳥',okonomiyaki:'お好み焼き',takoyaki:'たこ焼き',tempura:'天ぷら',italian:'イタリア料理',chinese:'中華料理',korean:'韓国料理',french:'フランス料理',burger:'ハンバーガー',pizza:'ピザ',cake:'ケーキ',ice_cream:'アイス',beef_bowl:'牛丼',izakaya:'居酒屋',tonkatsu:'とんかつ',gyoza:'餃子',donburi:'丼',bar:'バー'};
+function typeJa(o){let t=TY[o.category+'/'+o.type]||CAT1[o.category]||'場所';const c=(o.extratags||{}).cuisine;if(c){const j=[...new Set(String(c).split(';').map(x=>CUI[x.trim()]).filter(Boolean))];if(j.length)t+='（'+j.slice(0,2).join('・')+'）'}return t}
+function addrJa(o){const nm=o.name||'';return String(o.display_name||'').split(',').map(x=>x.trim()).filter(x=>x&&x!=='日本'&&x!==nm&&!/^〒?\d{3}-?\d{4}$/.test(x)).reverse().join('')}
+const getJ=(u,ms=10000)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal}).then(r=>{clearTimeout(tm);if(!r.ok)throw new Error('http '+r.status);return r.json()}).catch(e=>{clearTimeout(tm);throw e})};
+const WIKI='https://ja.wikipedia.org/w/api.php?format=json&origin=*&';
+const WPROP='prop=pageimages|coordinates|description|extracts|info&inprop=url&exintro=1&explaintext=1&exsentences=2&exlimit=max&piprop=thumbnail|name&pithumbsize=480&colimit=max';
+function wikiPages(j){return Object.values(((j||{}).query||{}).pages||{}).filter(p=>p&&!p.missing&&p.title)}
+function short(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t}
+function plain(html){try{return new DOMParser().parseFromString(String(html||''),'text/html').body.textContent.replace(/\s+/g,' ').trim()}catch(e){return ''}}
+function regionNear(lat,lon){let best=null,bd=1e9;for(const s of BASE){if(s.lat==null)continue;const d=Math.hypot(s.lat-lat,(s.lon-lon)*Math.cos(lat*Math.PI/180));if(d<bd){bd=d;best=s}}return best&&bd<.7?best.region:'追加した場所'}
+let CANDS=[],findSeq=0;
+async function findPlaces(){const q=$('#qPlace').value.trim();const msg=$('#findMsg'),ul=$('#cands'),btn=$('#bFind');if(!q){msg.textContent='さがしたい場所の名前を入れてください。';return}
+const my=++findSeq;btn.disabled=true;msg.textContent='さがしています…';ul.innerHTML='';
+const nomU='https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ja&countrycodes=jp&addressdetails=0&extratags=1&namedetails=0&limit=8&q='+encodeURIComponent(q);
+const wikU=WIKI+'action=query&generator=search&gsrlimit=6&gsrsearch='+encodeURIComponent(q)+'&'+WPROP;
+const [rn,rw]=await Promise.allSettled([getJ(nomU),getJ(wikU)]);
+if(my!==findSeq)return;
+const nom=rn.status==='fulfilled'&&Array.isArray(rn.value)?rn.value:null;
+const wk=rw.status==='fulfilled'?wikiPages(rw.value):null;
+if(!nom&&!wk){btn.disabled=false;ul.innerHTML='';
+msg.innerHTML=/github\.io$/.test(location.hostname)?'検索につながりませんでした。電波のよい所で、少し待ってからもう一度押してください。':`このページの中からは検索が使えません。<a href="${HUB}" target="_blank" rel="noopener">GitHubで公開しているページ</a>なら検索できます（チェックや追加した場所は、ページごとに別に保存されます）。`;return}
+// wikipedia info for map results that name an article
+const want=[...new Set((nom||[]).map(o=>((o.extratags||{}).wikipedia||'')).filter(w=>/^ja:/.test(w)).map(w=>w.slice(3)))];
+let byTitle={};for(const p of wk||[])byTitle[p.title]=p;
+if(want.length){try{const j=await getJ(WIKI+'action=query&redirects=1&titles='+encodeURIComponent(want.slice(0,20).join('|'))+'&'+WPROP);const rd={};for(const r of [...((j.query||{}).normalized||[]),...((j.query||{}).redirects||[])])rd[r.from]=r.to;for(const p of wikiPages(j)){byTitle[p.title]=p}for(const w of want){let k=w;for(let i=0;i<3&&rd[k];i++)k=rd[k];if(byTitle[k])byTitle[w]=byTitle[k]}}catch(e){}}
+if(my!==findSeq)return;
+const out=[],used=new Set();
+for(const o of nom||[]){const lat=+o.lat,lon=+o.lon;if(!isFinite(lat)||!isFinite(lon))continue;const w=((o.extratags||{}).wikipedia||'');const p=/^ja:/.test(w)?byTitle[w.slice(3)]:null;if(p)used.add(p.pageid);
+out.push({name:o.name||short(String(o.display_name||'').split(',')[0],40),addr:addrJa(o),type:typeJa(o),lat,lon,wiki:p,from:'osm'})}
+const key=(q.split(/\s+/).sort((a,b)=>b.length-a.length)[0]||q).replace(/[（）()]/g,'');
+for(const p of wk||[]){if(used.has(p.pageid))continue;const c=(p.coordinates||[])[0];if(!c)continue;const ti=p.title.replace(/\s*[（(].*[)）]\s*$/,'');if(!(ti.includes(key)||key.includes(ti)))continue;
+if(out.some(x=>Math.hypot(x.lat-c.lat,x.lon-c.lon)<.004&&(x.name.includes(ti)||ti.includes(x.name)))){const x=out.find(x=>Math.hypot(x.lat-c.lat,x.lon-c.lon)<.004&&(x.name.includes(ti)||ti.includes(x.name)));if(x&&!x.wiki)x.wiki=p;continue}
+out.push({name:ti,addr:'',type:short(p.description||'名所',24),lat:+c.lat,lon:+c.lon,wiki:p,from:'wiki'})}
+CANDS=out.slice(0,10);btn.disabled=false;
+if(!CANDS.length){ul.innerHTML='';msg.textContent='見つかりませんでした。名前を短くするか、地名を足して（例：金沢 もっきりや）さがしてみてください。'+(nom?'':'（地図データの検索につながらず、ウィキペディアだけで探しました）');return}
+// photo credits from the image pages
+const files=[...new Set(CANDS.map(c=>c.wiki&&c.wiki.pageimage).filter(Boolean))];let meta={};
+if(files.length){try{const j=await getJ(WIKI+'action=query&prop=imageinfo&iiprop=extmetadata|url&iiextmetadatafilter=Artist|LicenseShortName&titles='+encodeURIComponent(files.map(f=>'File:'+f).join('|')));const nm={};for(const r of ((j.query||{}).normalized||[]))nm[r.to]=r.from;
+for(const p of Object.values((j.query||{}).pages||{})){const ii=(p.imageinfo||[])[0];if(!ii)continue;const em=ii.extmetadata||{};const from=(nm[p.title]||p.title).replace(/^File:/,'');meta[from]={by:short(plain((em.Artist||{}).value),40),lic:short(plain((em.LicenseShortName||{}).value),24),url:ii.descriptionurl||''}}}catch(e){}}
+if(my!==findSeq)return;
+for(const c of CANDS){const p=c.wiki;if(p&&p.thumbnail&&/^https:\/\//.test(p.thumbnail.source)){const m=meta[p.pageimage]||{};c.photo={src:p.thumbnail.source,w:p.thumbnail.width||480,h:p.thumbnail.height||360,url:/^https:\/\//.test(m.url||'')?m.url:(p.fullurl||'https://ja.wikipedia.org/'),by:m.by||'ウィキペディア',lic:m.lic||'記事の写真',what:'ウィキペディアの写真'}}
+c.desc=p?short((p.extract||'').split('。')[0]?(p.extract||'').split('。')[0]+'。':(p.description||''),90):''}
+ul.innerHTML=CANDS.map((c,i)=>`<li><button type="button" data-cand="${i}" aria-pressed="false"><span class="thumb">${c.photo?`<img src="${esc(c.photo.src)}" alt="" loading="lazy">`:`${tiles(c.lat,c.lon,16,44,44)}<span class="mdot"></span>`}</span>
+<span><span class="cn">${esc(c.name)}</span><span class="ck">${esc(c.type)}</span>${c.addr?`<span class="ca">${esc(c.addr)}</span>`:''}${c.desc?`<span class="cd">${esc(c.desc)}</span>`:''}<span class="csrc">${c.from==='osm'?'地図データ（OpenStreetMap）':'ウィキペディア'}${c.photo?'・写真あり':'・写真なし（地図）'}</span></span></button></li>`).join('');
+msg.textContent=`${CANDS.length}件見つかりました。行きたい所を選んでください。`+(nom?'':'（地図データの検索につながらず、ウィキペディアだけで探しました。小さなお店は出ないことがあります）')}
+$('#bFind').addEventListener('click',findPlaces);
+$('#qPlace').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();findPlaces()}});
+$('#cands').addEventListener('click',e=>{const b=e.target.closest('[data-cand]');if(!b)return;const c=CANDS[+b.dataset.cand];if(!c)return;
+document.querySelectorAll('#cands [data-cand]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+const f=$('#fAdd');f.elements.namedItem('name').value=c.name;f.elements.namedItem('addr').value=c.addr;f.elements.namedItem('cat').value=c.type.replace(/（.*$/,'').slice(0,30)||'';
+if(!f.elements.namedItem('note').value.trim()&&c.desc)f.elements.namedItem('note').value=short(c.desc,200);
+f.elements.namedItem('region').value=regionNear(c.lat,c.lon);
+draft.lat=+c.lat.toFixed(6);draft.lon=+c.lon.toFixed(6);draft.from=c.from;if(c.photo)draft.photo=c.photo;else delete draft.photo;
+if(pickMarker){pickMarker.remove();pickMarker=null}
+$('#pickInfo').textContent='地図の位置：候補から決めました（'+draft.lat.toFixed(4)+', '+draft.lon.toFixed(4)+'）';
+toast('下の欄に入れました。確かめて「追加する」を押してください')});
 
 // backup
 $('#bExport').addEventListener('click',()=>{const t=JSON.stringify(S);$('#io').value=t;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('保存内容をコピーしました')).catch(()=>{$('#io').select();toast('下の欄の文字をコピーしてください')});else{$('#io').select();toast('下の欄の文字をコピーしてください')}});
