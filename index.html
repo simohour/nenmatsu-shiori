@@ -142,6 +142,8 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 .ca,.cd{display:block;font-size:13px;line-height:1.4;color:var(--sub)}
 .cd{color:var(--ink)}
 .csrc{display:block;font-size:11px;color:var(--sub);margin-top:2px}
+.cands button[aria-pressed=true] .cn::after{content:'　✓ 選んだ候補';color:var(--sea);font-size:12px;font-weight:700}
+.cands .pk{display:block;font-size:12px;color:var(--sea);margin-top:3px}
 </style>
 </head>
 <body>
@@ -210,7 +212,7 @@ form.add input,form.add select,form.add textarea{font-size:16px;padding:10px 12p
 <div class="srch">
 <label for="qPlace" style="display:block">名前でさがす（例：金沢 もっきりや）</label>
 <div class="sr"><input id="qPlace" type="search" enterkeyhint="search" maxlength="80" autocomplete="off"><button type="button" class="btn p" id="bFind">さがす</button></div>
-<p class="exnote" id="findMsg" aria-live="polite">候補を選ぶと、名前・住所・種類・地図の位置が下の欄に入ります。見つからないときは手で入れてください。</p>
+<p class="exnote" id="findMsg" aria-live="polite">さがすと、いちばん上の候補の名前・住所・種類・ひとこと・地図の位置・地域が下の欄に自動で入ります。別の候補を選ぶと入れ替わります。見つからないときは手で入れてください。</p>
 <ul class="cands" id="cands"></ul>
 </div>
 <label>名前<input name="name" required maxlength="80"></label>
@@ -421,7 +423,7 @@ render();fitAll();sw()}
 
 // add
 let draft={};
-$('#bAdd').addEventListener('click',()=>{draft={};$('#fAdd').reset();$('#cands').innerHTML='';$('#findMsg').textContent=FIND0;$('#pickInfo').textContent='地図の位置：まだ決めていません';$('#dSet').close();$('#dAdd').showModal()});
+$('#bAdd').addEventListener('click',()=>{draft={};AUTO={};$('#fAdd').reset();$('#cands').innerHTML='';$('#findMsg').textContent=FIND0;$('#pickInfo').textContent='地図の位置：まだ決めていません';$('#dSet').close();$('#dAdd').showModal()});
 $('#bCancel').addEventListener('click',()=>{pick=null;if(pickMarker){pickMarker.remove();pickMarker=null}$('#dAdd').close()});
 $('#bPick').addEventListener('click',()=>{if(!map){toast('地図が読み込めていません');return}pick=draft;$('#dAdd').close();window.scrollTo({top:0});toast('地図の上で場所をタップしてください')});
 $('#fAdd').addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target);const name=String(f.get('name')||'').trim();if(!name)return;
@@ -438,7 +440,7 @@ if(i.closest('.thumb')){i.remove();return}
 const f=i.closest('.ph');if(f&&/^https:/.test(i.getAttribute('src')||'')){i.remove();const c=f.querySelector('a.cr');if(c)c.remove();if(!f.querySelector('.nophoto'))f.insertAdjacentHTML('afterbegin','<span class="nophoto">写真を読み込めませんでした</span>')}},true);
 
 // search places by name
-const FIND0='候補を選ぶと、名前・住所・種類・地図の位置が下の欄に入ります。見つからないときは手で入れてください。';
+const FIND0='さがすと、いちばん上の候補の名前・住所・種類・ひとこと・地図の位置・地域が下の欄に自動で入ります。別の候補を選ぶと入れ替わります。見つからないときは手で入れてください。';
 const HUB='https://simohour.github.io/nenmatsu-shiori/';
 const TY={'amenity/cafe':'カフェ','amenity/restaurant':'飲食店','amenity/fast_food':'軽食の店','amenity/food_court':'フードコート','amenity/bar':'バー','amenity/pub':'飲み屋','amenity/biergarten':'飲み屋','amenity/nightclub':'クラブ','amenity/ice_cream':'アイスの店','amenity/theatre':'劇場','amenity/cinema':'映画館','amenity/arts_centre':'アートスペース','amenity/public_bath':'銭湯・温泉','amenity/library':'図書館','amenity/place_of_worship':'寺・神社など','amenity/marketplace':'市場','amenity/music_venue':'ライブハウス','amenity/events_venue':'会場','amenity/ferry_terminal':'フェリー乗り場','amenity/parking':'駐車場','amenity/fuel':'ガソリンスタンド',
 'tourism/museum':'博物館・美術館','tourism/gallery':'ギャラリー','tourism/attraction':'名所','tourism/viewpoint':'景色のよい所（展望）','tourism/hotel':'宿（ホテル・旅館）','tourism/guest_house':'宿','tourism/hostel':'宿','tourism/motel':'宿','tourism/artwork':'アート作品','tourism/theme_park':'遊園地','tourism/zoo':'動物園','tourism/aquarium':'水族館','tourism/camp_site':'キャンプ場','tourism/information':'案内所',
@@ -454,11 +456,31 @@ const WPROP='prop=pageimages|coordinates|description|extracts|info&inprop=url&ex
 function wikiPages(j){return Object.values(((j||{}).query||{}).pages||{}).filter(p=>p&&!p.missing&&p.title)}
 function short(t,n){t=String(t||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t}
 function plain(html){try{return new DOMParser().parseFromString(String(html||''),'text/html').body.textContent.replace(/\s+/g,' ').trim()}catch(e){return ''}}
-function regionNear(lat,lon){let best=null,bd=1e9;for(const s of BASE){if(s.lat==null)continue;const d=Math.hypot(s.lat-lat,(s.lon-lon)*Math.cos(lat*Math.PI/180));if(d<bd){bd=d;best=s}}return best&&bd<.7?best.region:'追加した場所'}
+function regionNear(lat,lon,lim=.7){let best=null,bd=1e9;for(const s of BASE){if(s.lat==null)continue;const d=Math.hypot(s.lat-lat,(s.lon-lon)*Math.cos(lat*Math.PI/180));if(d<bd){bd=d;best=s}}return best&&bd<lim?best.region:'追加した場所'}
+const PREF={'JP-17':'金沢・石川','JP-18':'福井・勝山','JP-26':'京都','JP-31':'山陰','JP-32':'山陰','JP-33':'瀬戸内','JP-34':'瀬戸内','JP-37':'四国','JP-36':'四国','JP-38':'四国','JP-39':'四国','JP-40':'福岡','JP-44':'大分','JP-27':'大阪'};
+const PRN={'石川県':'JP-17','福井県':'JP-18','京都府':'JP-26','鳥取県':'JP-31','島根県':'JP-32','岡山県':'JP-33','広島県':'JP-34','香川県':'JP-37','徳島県':'JP-36','愛媛県':'JP-38','高知県':'JP-39','福岡県':'JP-40','大分県':'JP-44','大阪府':'JP-27'};
+function regionOf(c){const a=String(c.addr||'');let code=c.iso||'';
+if(!code){const m=a.match(/(石川県|福井県|京都府|鳥取県|島根県|岡山県|広島県|香川県|徳島県|愛媛県|高知県|福岡県|大分県|大阪府)/);if(m)code=PRN[m[1]];else if(/^\S{2,4}?[都道府県]/.test(a))code='other'}
+let r=PREF[code];if(r==='四国'&&/直島|小豆|土庄|豊島/.test(a))r='瀬戸内';if(r)return r;
+return regionNear(c.lat,c.lon,code?.4:.7)}
+function hoursJa(h){return short(String(h).replace(/\bMo\b/g,'月').replace(/\bTu\b/g,'火').replace(/\bWe\b/g,'水').replace(/\bTh\b/g,'木').replace(/\bFr\b/g,'金').replace(/\bSa\b/g,'土').replace(/\bSu\b/g,'日').replace(/\bPH\b/g,'祝日').replace(/\b(off|closed)\b/gi,'休み').replace(/24\/7/g,'24時間').replace(/\s*;\s*/g,'、').replace(/-/g,'〜'),80)}
+let AUTO={},chooseSeq=0;
+function setF(n,v){const el=$('#fAdd').elements.namedItem(n);if(!el)return;const cur=String(el.value||'').trim(),was=String(AUTO[n]??'').trim();
+if(cur===''||cur===was||(n==='region'&&cur==='追加した場所')){el.value=v;AUTO[n]=el.value}}
+function choose(i,quiet){const c=CANDS[i];if(!c)return;const my=++chooseSeq;
+document.querySelectorAll('#cands [data-cand]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.cand===i?'true':'false'));
+setF('name',c.name);setF('addr',c.addr);setF('cat',(c.type||'').replace(/（.*$/,'').slice(0,30));
+const note=[c.desc,c.hours?'営業時間（地図データ・変わることあり）：'+hoursJa(c.hours):''].filter(Boolean).join(' ');setF('note',short(note,200));
+setF('region',regionOf(c));
+draft.lat=+c.lat.toFixed(6);draft.lon=+c.lon.toFixed(6);draft.from=c.from;if(c.photo)draft.photo=c.photo;else delete draft.photo;
+if(pickMarker){pickMarker.remove();pickMarker=null}
+$('#pickInfo').textContent='地図の位置：候補から決めました（'+draft.lat.toFixed(4)+', '+draft.lon.toFixed(4)+'）';
+if(!c.addr&&!c.rev){c.rev=1;getJ('https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=ja&zoom=18&addressdetails=1&lat='+c.lat+'&lon='+c.lon).then(o=>{if(!o||o.error)return;c.addr=addrJa(o);c.iso=(o.address||{})['ISO3166-2-lvl4']||c.iso||'';if(my!==chooseSeq)return;setF('addr',c.addr);setF('region',regionOf(c))}).catch(()=>{})}
+if(!quiet)toast('下の欄に入れました。確かめて「追加する」を押してください')}
 let CANDS=[],findSeq=0;
 async function findPlaces(){const q=$('#qPlace').value.trim();const msg=$('#findMsg'),ul=$('#cands'),btn=$('#bFind');if(!q){msg.textContent='さがしたい場所の名前を入れてください。';return}
-const my=++findSeq;btn.disabled=true;msg.textContent='さがしています…';ul.innerHTML='';
-const nomU='https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ja&countrycodes=jp&addressdetails=0&extratags=1&namedetails=0&limit=8&q='+encodeURIComponent(q);
+const my=++findSeq;$('#qPlace').blur();btn.disabled=true;msg.textContent='さがしています…';ul.innerHTML='';
+const nomU='https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ja&countrycodes=jp&addressdetails=1&extratags=1&namedetails=0&limit=8&q='+encodeURIComponent(q);
 const wikU=WIKI+'action=query&generator=search&gsrlimit=6&gsrsearch='+encodeURIComponent(q)+'&'+WPROP;
 const [rn,rw]=await Promise.allSettled([getJ(nomU),getJ(wikU)]);
 if(my!==findSeq)return;
@@ -473,7 +495,7 @@ if(want.length){try{const j=await getJ(WIKI+'action=query&redirects=1&titles='+e
 if(my!==findSeq)return;
 const out=[],used=new Set();
 for(const o of nom||[]){const lat=+o.lat,lon=+o.lon;if(!isFinite(lat)||!isFinite(lon))continue;const w=((o.extratags||{}).wikipedia||'');const p=/^ja:/.test(w)?byTitle[w.slice(3)]:null;if(p)used.add(p.pageid);
-out.push({name:o.name||short(String(o.display_name||'').split(',')[0],40),addr:addrJa(o),type:typeJa(o),lat,lon,wiki:p,from:'osm'})}
+out.push({name:o.name||short(String(o.display_name||'').split(',')[0],40),addr:addrJa(o),iso:(o.address||{})['ISO3166-2-lvl4']||'',hours:String((o.extratags||{}).opening_hours||''),type:typeJa(o),lat,lon,wiki:p,from:'osm'})}
 const key=(q.split(/\s+/).sort((a,b)=>b.length-a.length)[0]||q).replace(/[（）()]/g,'');
 for(const p of wk||[]){if(used.has(p.pageid))continue;const c=(p.coordinates||[])[0];if(!c)continue;const ti=p.title.replace(/\s*[（(].*[)）]\s*$/,'');if(!(ti.includes(key)||key.includes(ti)))continue;
 if(out.some(x=>Math.hypot(x.lat-c.lat,x.lon-c.lon)<.004&&(x.name.includes(ti)||ti.includes(x.name)))){const x=out.find(x=>Math.hypot(x.lat-c.lat,x.lon-c.lon)<.004&&(x.name.includes(ti)||ti.includes(x.name)));if(x&&!x.wiki)x.wiki=p;continue}
@@ -488,19 +510,11 @@ if(my!==findSeq)return;
 for(const c of CANDS){const p=c.wiki;if(p&&p.thumbnail&&/^https:\/\//.test(p.thumbnail.source)){const m=meta[p.pageimage]||{};c.photo={src:p.thumbnail.source,w:p.thumbnail.width||480,h:p.thumbnail.height||360,url:/^https:\/\//.test(m.url||'')?m.url:(p.fullurl||'https://ja.wikipedia.org/'),by:m.by||'ウィキペディア',lic:m.lic||'記事の写真',what:'ウィキペディアの写真'}}
 c.desc=p?short((p.extract||'').split('。')[0]?(p.extract||'').split('。')[0]+'。':(p.description||''),90):''}
 ul.innerHTML=CANDS.map((c,i)=>`<li><button type="button" data-cand="${i}" aria-pressed="false"><span class="thumb">${c.photo?`<img src="${esc(c.photo.src)}" alt="" loading="lazy">`:`${tiles(c.lat,c.lon,16,44,44)}<span class="mdot"></span>`}</span>
-<span><span class="cn">${esc(c.name)}</span><span class="ck">${esc(c.type)}</span>${c.addr?`<span class="ca">${esc(c.addr)}</span>`:''}${c.desc?`<span class="cd">${esc(c.desc)}</span>`:''}<span class="csrc">${c.from==='osm'?'地図データ（OpenStreetMap）':'ウィキペディア'}${c.photo?'・写真あり':'・写真なし（地図）'}</span></span></button></li>`).join('');
-msg.textContent=`${CANDS.length}件見つかりました。行きたい所を選んでください。`+(nom?'':'（地図データの検索につながらず、ウィキペディアだけで探しました。小さなお店は出ないことがあります）')}
+<span><span class="cn">${esc(c.name)}</span><span class="ck">${esc(c.type)}</span>${c.addr?`<span class="ca">${esc(c.addr)}</span>`:''}${c.desc?`<span class="cd">${esc(c.desc)}</span>`:''}${c.hours?`<span class="ca">営業：${esc(hoursJa(c.hours))}</span>`:''}<span class="csrc">${c.from==='osm'?'地図データ（OpenStreetMap）':'ウィキペディア'}${c.photo?'・写真あり':'・写真なし（地図）'}</span><span class="pk">タップでこの候補にする</span></span></button></li>`).join('');
+choose(0,true);msg.textContent=(CANDS.length>1?`${CANDS.length}件見つかりました。いちばん上の候補を下の欄に入れました。ちがうときは別の候補をタップしてください。`:'1件見つかりました。下の欄に入れました。')+(nom?'':'（地図データの検索につながらず、ウィキペディアだけで探しました。小さなお店は出ないことがあります）')}
 $('#bFind').addEventListener('click',findPlaces);
 $('#qPlace').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();findPlaces()}});
-$('#cands').addEventListener('click',e=>{const b=e.target.closest('[data-cand]');if(!b)return;const c=CANDS[+b.dataset.cand];if(!c)return;
-document.querySelectorAll('#cands [data-cand]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
-const f=$('#fAdd');f.elements.namedItem('name').value=c.name;f.elements.namedItem('addr').value=c.addr;f.elements.namedItem('cat').value=c.type.replace(/（.*$/,'').slice(0,30)||'';
-if(!f.elements.namedItem('note').value.trim()&&c.desc)f.elements.namedItem('note').value=short(c.desc,200);
-f.elements.namedItem('region').value=regionNear(c.lat,c.lon);
-draft.lat=+c.lat.toFixed(6);draft.lon=+c.lon.toFixed(6);draft.from=c.from;if(c.photo)draft.photo=c.photo;else delete draft.photo;
-if(pickMarker){pickMarker.remove();pickMarker=null}
-$('#pickInfo').textContent='地図の位置：候補から決めました（'+draft.lat.toFixed(4)+', '+draft.lon.toFixed(4)+'）';
-toast('下の欄に入れました。確かめて「追加する」を押してください')});
+$('#cands').addEventListener('click',e=>{const t=e.target&&e.target.nodeType===3?e.target.parentElement:e.target;const b=t&&t.closest?t.closest('[data-cand]'):null;if(!b)return;choose(+b.dataset.cand)});
 
 // backup
 $('#bExport').addEventListener('click',()=>{const t=JSON.stringify(S);$('#io').value=t;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('保存内容をコピーしました')).catch(()=>{$('#io').select();toast('下の欄の文字をコピーしてください')});else{$('#io').select();toast('下の欄の文字をコピーしてください')}});
