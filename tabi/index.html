@@ -72,6 +72,20 @@ textarea{width:100%;min-height:180px;font-size:13px}
 .hide{display:none}
 .mini{font-size:12px}
 .flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#viewer{position:fixed;inset:0;background:#fff;overflow:auto;z-index:40;-webkit-overflow-scrolling:touch}
+#viewer .vbar{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:8px 12px calc(8px);display:flex;gap:8px;flex-wrap:wrap;align-items:center;z-index:1}
+#viewer .vin{max-width:760px;margin:0 auto;padding:12px 14px 40px}
+#viewer h1{font-size:20px;margin:6px 0 2px}
+.vday{margin:18px 0 8px;border-top:2px solid var(--main);padding-top:8px}
+.vday h2{font-size:17px;margin:0 0 2px;color:var(--main)}
+.vhd{font-size:13px;color:var(--sub);margin-bottom:6px}
+.vr{display:grid;grid-template-columns:5.2em 1fr;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.vt{font-weight:700;font-variant-numeric:tabular-nums}.vt span{font-weight:400;color:var(--sub);font-size:13px}
+.vn{font-weight:700}.vn a{color:var(--ink)}.vc{font-size:12px;color:var(--sub);margin-left:4px}
+.vm{font-size:13px;color:var(--sub)}.vmemo{font-size:13px;margin-top:2px}
+.vft{font-size:13px;color:var(--sub);margin-top:6px}
+body.viewing{overflow:hidden}
+@media print{body.viewing>*:not(#viewer){display:none!important}body.viewing{padding:0;overflow:visible;background:#fff}#viewer{position:static;overflow:visible}#viewer .vbar{display:none}.vr{break-inside:avoid}#viewer a{color:inherit;text-decoration:none}}
 details summary{cursor:pointer;color:var(--main);font-weight:700;font-size:13px;margin-top:6px}
 </style>
 </head>
@@ -353,7 +367,11 @@ function rSet(){
  <label>1日の時間</label><span><input type="number" id="aL" min="3" max="16" value="${S.cfg.limit}"> 時間（運転と滞在の合計）</span>
  <label>回る向き</label><select id="aD"><option value="north"${S.cfg.dir==='north'?' selected':''}>北陸から先に回る</option><option value="west"${S.cfg.dir==='west'?' selected':''}>逆回り</option></select></div>
  <div class="flex" style="margin-top:8px"><button class="btn pri" id="aGo">おまかせで分ける</button></div><p class="note" id="aMsg"></p></div>
- <div class="box"><h2>共有・書き出し</h2><div class="flex"><button class="btn pri" id="shL">共有リンクを作る</button><button class="btn" id="shT">文章で書き出す</button></div><p class="note">共有リンクには、印・日程・時刻・出発地がすべて入ります。送る相手は一緒に行く人だけにしてください。</p></div>
+ <div class="box"><h2>共有・書き出し</h2>
+ <div class="flex"><button class="btn pri" id="shV">見るだけの旅程表</button><button class="btn" id="fS">ファイルに保存</button><button class="btn" id="fL">ファイルから読み込む</button></div>
+ <div class="flex" style="margin-top:8px"><button class="btn" id="shL">共有リンクを作る</button><button class="btn" id="shT">文章で書き出す</button></div>
+ <input type="file" id="fIn" accept=".json,application/json,text/plain" class="hide">
+ <p class="note">・見るだけの旅程表：日ごとの時刻表です。印刷・PDF、カレンダー用ファイル、見るだけリンク（開いた人の旅程は変わりません）を作れます。<br>・ファイル：今の旅程を1つのファイルにして、LINEやAirDropで送れます。受け取った人は「ファイルから読み込む」で、置き換えるか足すかを選べます。控えにもなります。<br>・共有リンク：印・日程・時刻・出発地がすべて入り、開くと旅程が読み込まれます。<br>どれも、送る相手は一緒に行く人だけにしてください。</p></div>
  <div class="box"><h2>やり直す</h2><button class="btn del" id="clr">全部消す</button></div>`;
  $('#hSave').onclick=()=>{const m=$('#hL').value.match(/(-?\d+(?:\.\d+)?)\s*[,，、 ]\s*(-?\d+(?:\.\d+)?)/);if(!m){$('#hMsg').textContent='場所の数字が読み取れませんでした。「35.68, 139.76」のように入れてください。';return}S.cfg.home={name:$('#hN').value.trim()||'自宅',lat:Number(m[1]),lon:Number(m[2])};save();$('#hMsg').textContent='保存しました。'};
  $('#hGeo').onclick=()=>{if(!navigator.geolocation){$('#hMsg').textContent='このブラウザでは場所を取れません。';return}$('#hMsg').textContent='場所を取っています…';navigator.geolocation.getCurrentPosition(p=>{const la=Math.round(p.coords.latitude*1e4)/1e4,lo=Math.round(p.coords.longitude*1e4)/1e4;$('#hL').value=la+', '+lo;S.cfg.home={name:$('#hN').value.trim()||'自宅',lat:la,lon:lo};save();$('#hMsg').textContent='いまいる場所を保存しました。'},()=>{$('#hMsg').textContent='場所を取れませんでした。数字を貼ってください。'},{timeout:15000})};
@@ -365,15 +383,103 @@ function rSet(){
  $('#aGo').onclick=()=>{const b=$('#aGo');if(!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押すと置き換えます';setTimeout(()=>{b.dataset.ok='';b.textContent='おまかせで分ける'},4000);return}const e=autoAssign();$('#aMsg').textContent=e||'振り分けました。「日程」で確かめてください。';b.dataset.ok='';b.textContent='おまかせで分ける'};
  $('#shL').onclick=async()=>{const u=await packURL();const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">共有リンク</h2><p class="note">このリンクを開くと、今の旅程が読み込まれます。</p><textarea readonly id="shU">${esc(u)}</textarea><div class="flex" style="margin-top:8px">${navigator.share?'<button class="btn pri" id="shS">送る</button>':''}<button class="btn" id="shC">コピー</button><button class="btn" id="shX">閉じる</button></div>`;const d=$('#dlg');d.showModal();$('#shX').onclick=()=>d.close();$('#shC').onclick=()=>{copy(u);toast('コピーしました')};const s=$('#shS');if(s)s.onclick=()=>navigator.share({title:'旅程',url:u}).catch(()=>{})};
  $('#shT').onclick=()=>{const t=textOut();const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">文章で書き出す</h2><textarea readonly>${esc(t)}</textarea><div class="flex" style="margin-top:8px"><button class="btn pri" id="tC">コピー</button><button class="btn" id="tX">閉じる</button></div>`;const d=$('#dlg');d.showModal();$('#tX').onclick=()=>d.close();$('#tC').onclick=()=>{copy(t);toast('コピーしました')}};
+ $('#shV').onclick=()=>openViewer(null,false);
+ $('#fS').onclick=fileSaveDlg;
+ $('#fL').onclick=()=>$('#fIn').click();
+ $('#fIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;if(f.size>2e6){toast('ファイルが大きすぎます');return}let r;try{r=readFileObj(await readTxt(f))}catch(x){toast('このファイルは読み込めません（旅程のファイルではないようです）');return}fileLoadDlg(r)};
  $('#clr').onclick=e=>{const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押すと全部消えます';setTimeout(()=>{b.dataset.ok='';b.textContent='全部消す'},4000);return}const ui=S.ui;S=S0();S.ui={...S.ui,tab:'pSet'};save();rSet();toast('全部消しました')};
 }
 function textOut(){const L=['旅程'];for(let i=0;i<S.cfg.n;i++){const c=calc(i);if(!c.used)continue;L.push('',`■ ${dayLabel(i)}　${m2t(c.dep)}発 ${c.st.name}`);c.rows.forEach((r,k)=>{const I=S.info[r.id]||{};L.push(`${k+1}. ${m2t(r.arr)}着〜${m2t(r.out)}発　${r.x?r.x.name:''}（移動${r.mv!=null?dur(r.mv):'？'}・滞在${dur(r.s)}・駐車場${I.park||'未確認'}）${I.fix?`　${I.fix}に着きたい`:''}${r.late?`　${r.late}分遅れ`:''}${I.memo?'　'+I.memo:''}`)});if(c.home)L.push(`${m2t(c.home.arr)} ${S.cfg.home.name||'出発地'}に帰着`);L.push(`終わり ${m2t(c.end)}・運転 ${dur(c.drive)}`)}return L.join('\n')}
 function copy(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});}
 let tt;function toast(m){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#16252b;color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;z-index:30;transition:opacity .3s';document.body.appendChild(e)}e.textContent=m;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,1800)}
-// 共有リンクの読み込み
-async function boot(){const m=location.hash.match(/^#p=([zj][A-Za-z0-9_-]+)$/);if(m){try{const t=await unpack(m[1]);const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">共有された旅程</h2><p class="note">このリンクの旅程を読み込みますか？このスマホに今ある旅程は置き換わります。</p><div class="flex"><button class="btn pri" id="lY">読み込む</button><button class="btn" id="lN">やめる</button></div>`;const d=$('#dlg');d.showModal();$('#lY').onclick=()=>{const ui=S.ui,rt=S.rt;S=t;S.rt={...rt,...t.rt};S.ui={...ui,tab:'pPlan'};stampMv();save();d.close();history.replaceState(null,'',location.pathname);tab('pPlan')};$('#lN').onclick=()=>{d.close();history.replaceState(null,'',location.pathname)}}catch(e){toast('共有リンクを読み込めませんでした')}}
+// 文字の圧縮
+async function pk(j){try{const cs=new CompressionStream('deflate-raw');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(j));w.close();return 'z'+b64(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}catch(e){return 'j'+b64(new TextEncoder().encode(j))}}
+async function upk(h){const k=h[0],u=ub64(h.slice(1));if(k==='z'){const ds=new DecompressionStream('deflate-raw');const w=ds.writable.getWriter();w.write(u).catch(()=>{});w.close().catch(()=>{});return await new Response(ds.readable).text()}return new TextDecoder().decode(u)}
+const pad2=n=>String(n).padStart(2,'0');
+function stampName(){const d=new Date();return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}`}
+function dlFile(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+function canSendFile(type){try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[new File(['x'],'t.json',{type})]}))}catch(e){return false}}
+async function sendFile(name,text,type){try{await navigator.share({files:[new File([text],name,{type})],title:name});return true}catch(e){return e&&e.name==='AbortError'}}
+// ファイルに保存・読み込み
+function fileData(withHome){const o={app:'nenmatsu-tabi',v:1,savedAt:new Date().toISOString(),want:S.want,order:S.order,info:S.info,custom:S.custom,dep:S.dep,rt:{...S.rt},cfg:{...S.cfg}};
+ if(!withHome&&S.cfg.home){o.cfg.home=null;const h=S.cfg.home.lat.toFixed(4)+','+S.cfg.home.lon.toFixed(4);for(const k in o.rt)if(k.split('>').includes(h))delete o.rt[k]}
+ return o}
+function fileSaveDlg(){const b=$('#dlgBody');const cs=canSendFile('application/json');
+ b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">ファイルに保存</h2><p class="note">今の旅程（印・日程・時刻・メモ・調べた移動時間）を1つのファイルにします。LINEやAirDropで送ると、相手は「設定・共有」の「ファイルから読み込む」で取り込めます。</p>
+ <label class="mini" style="display:block;margin:8px 0"><input type="checkbox" id="fH"> 家の場所（出発地）も入れる</label>
+ <p class="note">入れないときは、受け取った人のスマホの出発地を使います。出発地がない人のスマホでは、1日目の最初と最後の日の帰りの時刻が出ません。</p>
+ <div class="flex" style="margin-top:8px">${cs?'<button class="btn pri" id="fSend">送る</button>':''}<button class="btn${cs?'':' pri'}" id="fDl">保存する</button><button class="btn" id="fX">閉じる</button></div>`;
+ const d=$('#dlg');d.showModal();const mk=()=>JSON.stringify(fileData($('#fH').checked));const nm=()=>`tabi-${stampName()}.json`;
+ $('#fX').onclick=()=>d.close();$('#fDl').onclick=()=>{dlFile(nm(),mk(),'application/json');toast('保存しました')};const s=$('#fSend');if(s)s.onclick=async()=>{if(!await sendFile(nm(),mk(),'application/json')){dlFile(nm(),mk(),'application/json');toast('送れなかったので保存しました')}}}
+function readTxt(f){if(f.text)return f.text();return new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=ng;r.readAsText(f)})}
+function readFileObj(txt){const t=JSON.parse(txt);if(!t||typeof t!=='object'||t.app!=='nenmatsu-tabi')throw new Error('app');delete t.ui;return {savedAt:typeof t.savedAt==='string'?t.savedAt.slice(0,40):'',data:clean(t)}}
+function applyReplace(t){const ui=S.ui,rt=S.rt,home=S.cfg.home;S=t;S.rt={...rt,...t.rt};if(!S.cfg.home&&home)S.cfg.home=home;S.ui={...ui,tab:'pPlan'};stampMv();save()}
+function applyAdd(t){
+ const map={};let seq=Date.now();const nid=()=>{let id;do{id='c'+(seq++)}while(byId(id));return id};
+ t.custom.forEach(c=>{const same=S.custom.find(x=>x.name===c.name&&x.kind===c.kind&&x.lat===c.lat&&x.lon===c.lon);if(same){map[c.id]=same.id;return}const id=byId(c.id)?nid():c.id;map[c.id]=id;S.custom.push({...c,id})});
+ const M=id=>map[id]||id;
+ for(const k in t.want){const w=t.want[k],id=M(k);if(!byId(id))continue;const o=S.want[id]||{Y:false,M:false};S.want[id]={Y:o.Y||w.Y,M:o.M||w.M}}
+ S.cfg.n=Math.min(20,Math.max(S.cfg.n,t.cfg.n));nDays();let added=0;
+ t.order.forEach((day,i)=>{if(i>=S.order.length)return;const o=S.order[i];day.forEach(x=>{const id=M(x);if(!byId(id)||dayOf(id)>=0)return;const inn=isC(id)&&byId(id).kind==='宿';const k=inn?-1:o.findIndex(y=>isC(y)&&byId(y).kind==='宿');if(k>=0)o.splice(k,0,id);else o.push(id);added++})});
+ for(const k in t.info){const id=M(k);if(!byId(id)||S.info[id])continue;const I={...t.info[k]};if(typeof I.mvFrom==='string')I.mvFrom=M(I.mvFrom);S.info[id]=I}
+ t.dep.forEach((v,i)=>{if(v&&!S.dep[i]&&i<S.cfg.n){while(S.dep.length<i)S.dep.push('');S.dep[i]=v}});
+ S.rt={...t.rt,...S.rt};if(!S.cfg.home&&t.cfg.home)S.cfg.home=t.cfg.home;if(!S.cfg.start&&t.cfg.start)S.cfg.start=t.cfg.start;
+ stampMv();save();return added}
+function fileLoadDlg(r){const t=r.data;const marks=Object.values(t.want).filter(w=>w.Y||w.M).length,inDays=t.order.reduce((a,d)=>a+d.length,0);let when='';if(r.savedAt){const d=new Date(r.savedAt);if(!isNaN(d))when=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${pad2(d.getMinutes())}に保存`}
+ const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">ファイルから読み込む</h2><p class="note">${esc(when)}${when?'・':''}${t.cfg.n}日間・日程に${inDays}か所・行きたい印${marks}か所${t.cfg.home?'・出発地あり':''}</p>
+ <p class="note"><b>置き換える</b>：このスマホの旅程を、ファイルの旅程にそっくり入れ替えます（このスマホの出発地は、ファイルに出発地がないときは残します）。<br><b>足す</b>：このスマホの旅程は残したまま、まだ入っていない場所と印だけを足します。同じ場所が両方にあるときは、このスマホの方を残します。</p>
+ <div class="flex" style="margin-top:8px"><button class="btn pri" id="fR">置き換える</button><button class="btn" id="fA">足す</button><button class="btn" id="fX">やめる</button></div>`;
+ const d=$('#dlg');d.showModal();$('#fX').onclick=()=>d.close();
+ $('#fR').onclick=e=>{const x=e.target;if(!x.dataset.ok){x.dataset.ok=1;x.textContent='もう一度押すと置き換えます';return}applyReplace(t);d.close();tab('pPlan');toast('置き換えました')};
+ $('#fA').onclick=()=>{const n=applyAdd(t);d.close();tab('pPlan');toast(n?`${n}か所を日程に足しました`:'印などを足しました（日程に足す場所はありませんでした）')}}
+// 見るだけの旅程表
+const r4=v=>v==null?null:Math.round(v*1e4)/1e4;
+function snap(withHome){nDays();const days=[];
+ for(let i=0;i<S.cfg.n;i++){const c=calc(i);if(!c.used)continue;let dt='';if(S.cfg.start){const d=new Date(S.cfg.start+'T00:00:00');d.setDate(d.getDate()+i);dt=`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`}
+  const H=c.st.id==='home';const st=H?(withHome&&S.cfg.home?{n:S.cfg.home.name||'出発地',la:r4(S.cfg.home.lat),lo:r4(S.cfg.home.lon)}:{n:S.cfg.home?'自宅':'出発地'}):{n:c.st.name,la:r4(c.st.lat),lo:r4(c.st.lon)};
+  const rows=c.rows.map(r=>{const I=S.info[r.id]||{};const x=r.x||{};return {n:x.name||'',c:isC(r.id)?x.kind:(x.cat||''),a:r.arr,o:r.out,mv:r.mv,src:r.mv==null?'':r.manual?'手入力':r.e&&r.e.src==='道路'?'道路':'目安',s:r.s,w:r.wait,l:r.late,p:I.park||'未確認',f:I.fix||'',m:I.memo||'',la:r4(x.lat),lo:r4(x.lon)}});
+  days.push({i,lb:dayLabel(i),dt,dep:c.dep,st,rows,h:c.home?{a:c.home.arr,mv:c.home.e.min,n:withHome?(S.cfg.home.name||'出発地'):'自宅'}:null,end:c.end,dr:c.drive,km:Math.round(c.dist)})}
+ return {made:new Date().toISOString(),days}}
+function cleanSnap(o){const N=v=>{if(v===null||v===''||v===undefined)return null;v=Number(v);return isFinite(v)?Math.max(-1e5,Math.min(1e5,v)):null};const T=(v,n)=>String(v??'').slice(0,n);const G=(a,b)=>{a=N(a);b=N(b);return a!=null&&b!=null&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null};
+ const days=(o&&Array.isArray(o.days)?o.days:[]).slice(0,30).map(d=>{d=d||{};const st=d.st||{};return {i:Math.max(0,Math.min(29,Math.round(N(d.i)||0))),lb:T(d.lb,40),dt:/^\d{4}-\d\d-\d\d$/.test(d.dt||'')?d.dt:'',dep:N(d.dep),st:{n:T(st.n,60),g:G(st.la,st.lo)},
+  rows:(Array.isArray(d.rows)?d.rows:[]).slice(0,40).map(r=>{r=r||{};return {n:T(r.n,60),c:T(r.c,30),a:N(r.a),o:N(r.o),mv:N(r.mv),src:['手入力','道路','目安'].includes(r.src)?r.src:'',s:N(r.s),w:N(r.w),l:N(r.l),p:['あり','なし','未確認'].includes(r.p)?r.p:'未確認',f:/^\d\d:\d\d$/.test(r.f||'')?r.f:'',m:T(r.m,200),g:G(r.la,r.lo)}}),
+  h:d.h&&N(d.h.a)!=null?{a:N(d.h.a),mv:N(d.h.mv),n:T(d.h.n,40)||'自宅'}:null,end:N(d.end),dr:N(d.dr),km:N(d.km)}});
+ return {made:T(o&&o.made,40),days}}
+const gmapG=g=>g?`https://www.google.com/maps/search/?api=1&query=${g[0]},${g[1]}`:'';
+const srcTxt={手入力:'手入力',道路:'道路で計算',目安:'目安'};
+function viewHTML(v){let h='<h1>旅程表</h1>';const md=new Date(v.made);if(!isNaN(md))h+=`<p class="note">${md.getMonth()+1}/${md.getDate()} ${md.getHours()}:${pad2(md.getMinutes())}時点の旅程です。時刻は目安です。</p>`;
+ if(!v.days.length)h+='<p class="note">日程に入っている場所がありません。</p>';
+ v.days.forEach(d=>{const nm=(n,g)=>g?`<a href="${esc(gmapG(g))}" target="_blank" rel="noopener">${esc(n)}</a>`:esc(n);
+  h+=`<section class="vday"><h2>${esc(d.lb)}</h2><div class="vhd">${esc(m2t(d.dep))} ${nm(d.st.n,d.st.g)} を出発</div>`;
+  d.rows.forEach(r=>{const bits=[];if(r.mv!=null)bits.push(`移動${dur(r.mv)}${r.src?'（'+srcTxt[r.src]+'）':''}`);else bits.push('移動時間？');if(r.s!=null)bits.push(`滞在${dur(r.s)}`);bits.push(`駐車場${r.p}`);if(r.f)bits.push(`${r.f}に着きたい`);
+   const warn=(r.l?`<span class="late">${r.l}分遅れ</span> `:'')+(r.w?`<span class="wait">待ち${dur(r.w)}</span>`:'');
+   h+=`<div class="vr"><div class="vt">${esc(m2t(r.a!=null&&r.w?r.a+r.w:r.a))}<br><span>〜${esc(m2t(r.o))}</span></div><div><div class="vn">${nm(r.n,r.g)}${r.c?`<span class="vc">${esc(r.c)}</span>`:''}</div><div class="vm">${esc(bits.join('・'))}${warn?' '+warn:''}</div>${r.w?`<div class="vm">${esc(m2t(r.a))}に着いて待つ</div>`:''}${r.m?`<div class="vmemo">${esc(r.m)}</div>`:''}</div></div>`});
+  if(d.h)h+=`<div class="vr"><div class="vt">${esc(m2t(d.h.a))}</div><div><div class="vn">${esc(d.h.n)}に帰着</div><div class="vm">移動${d.h.mv!=null?esc(dur(d.h.mv)):'？'}</div></div></div>`;
+  h+=`<div class="vft">終わり ${esc(m2t(d.end))}・運転 ${d.dr!=null?esc(dur(d.dr)):'？'}${d.km?`・約${d.km}km`:''}</div></section>`});
+ return h}
+function icsEsc(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')}
+function icsFold(l){const enc=new TextEncoder();if(enc.encode(l).length<=75)return l;const out=[];let cur='',n=0;for(const ch of l){const b=enc.encode(ch).length;if(n+b>75){out.push(cur);cur=' ';n=1}cur+=ch;n+=b}out.push(cur);return out.join('\r\n')}
+const icsT=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+function makeICS(v){const now=icsT(new Date());const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//nenmatsu-tabi//JA','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:旅程','X-WR-TIMEZONE:Asia/Tokyo'];let k=0;
+ v.days.forEach(d=>{if(!d.dt)return;const base=Date.UTC(+d.dt.slice(0,4),+d.dt.slice(5,7)-1,+d.dt.slice(8,10))-9*3600e3;
+  d.rows.forEach(r=>{if(r.a==null||r.o==null)return;const b=r.a+(r.w||0);const s=new Date(base+b*60e3),e=new Date(base+Math.max(r.o,b+15)*60e3);
+   const desc=[`${m2t(r.a)}着${r.w?`（${m2t(b)}まで待ち）`:''}・${m2t(r.o)}発`,r.mv!=null?`移動${dur(r.mv)}`:'',`駐車場${r.p}`,r.f?`${r.f}に着きたい`:'',r.m,r.g?gmapG(r.g):''].filter(Boolean).join('\n');
+   L.push('BEGIN:VEVENT',`UID:${now}-${k++}@nenmatsu-tabi`,`DTSTAMP:${now}`,`DTSTART:${icsT(s)}`,`DTEND:${icsT(e)}`,'SUMMARY:'+icsEsc(r.n||'立ち寄り'),'LOCATION:'+icsEsc(r.n||''),'DESCRIPTION:'+icsEsc(desc));if(r.g)L.push(`GEO:${r.g[0]};${r.g[1]}`);L.push('END:VEVENT')})});
+ L.push('END:VCALENDAR');return {text:L.map(icsFold).join('\r\n')+'\r\n',count:k}}
+let VW=null;
+function closeViewer(){const el=$('#viewer');if(el)el.remove();document.body.classList.remove('viewing');if(VW&&VW.link){history.replaceState(null,'',location.pathname);render()}VW=null}
+function openViewer(v,link){const home=VW&&!VW.link?VW.home:false;VW={link,home,v:v||snap(home)};
+ let el=$('#viewer');if(!el){el=document.createElement('div');el.id='viewer';document.body.appendChild(el)}document.body.classList.add('viewing');
+ el.innerHTML=`<div class="vbar"><button class="btn" id="vX">${link?'旅程を組むページへ':'閉じる'}</button><button class="btn pri" id="vP">印刷・PDF</button><button class="btn" id="vC">カレンダー用ファイル</button>${link?'':'<button class="btn" id="vL">見るだけリンクを作る</button><label class="mini"><input type="checkbox" id="vH"'+(home?' checked':'')+'> 家の場所も入れる</label>'}</div><div class="vin">${viewHTML(VW.v)}${link?'<p class="note">これは送られてきた旅程を見るだけの画面です。このスマホの旅程は変わりません。</p>':''}</div>`;
+ el.scrollTop=0;
+ $('#vX').onclick=closeViewer;$('#vP').onclick=()=>window.print();
+ $('#vC').onclick=()=>{const r=makeICS(VW.v);if(!r.count){toast(link?'日付が入っていないため作れません':'1日目の日付を「設定・共有」で入れてください');return}dlFile(`tabi-${stampName()}.ics`,r.text,'text/calendar');toast(`${r.count}件の予定をファイルにしました`)};
+ const H=$('#vH');if(H)H.onchange=()=>{VW.home=H.checked;openViewer(null,false)};
+ const L=$('#vL');if(L)L.onclick=async()=>{const u=location.href.split('#')[0]+'#v='+(await pk(JSON.stringify(VW.v)));const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">見るだけリンク</h2><p class="note">このリンクを開くと、この旅程表が見られます。開いた人のスマホの旅程は変わりません。${VW.home?'家の場所が入っています。':'家の場所は入っていません。'}</p><textarea readonly>${esc(u)}</textarea><div class="flex" style="margin-top:8px">${navigator.share?'<button class="btn pri" id="vS">送る</button>':''}<button class="btn" id="vCp">コピー</button><button class="btn" id="vXX">閉じる</button></div>`;const d=$('#dlg');d.showModal();$('#vXX').onclick=()=>d.close();$('#vCp').onclick=()=>{copy(u);toast('コピーしました')};const s=$('#vS');if(s)s.onclick=()=>navigator.share({title:'旅程表',url:u}).catch(()=>{})}}
+// 画面
+async function boot(){const mv=location.hash.match(/^#v=([zj][A-Za-z0-9_-]+)$/);if(mv){try{openViewer(cleanSnap(JSON.parse(await upk(mv[1]))),true)}catch(e){toast('旅程表を開けませんでした')}}const m=location.hash.match(/^#p=([zj][A-Za-z0-9_-]+)$/);if(m){try{const t=await unpack(m[1]);const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">共有された旅程</h2><p class="note">このリンクの旅程を読み込みますか？このスマホに今ある旅程は置き換わります。</p><div class="flex"><button class="btn pri" id="lY">読み込む</button><button class="btn" id="lN">やめる</button></div>`;const d=$('#dlg');d.showModal();$('#lY').onclick=()=>{const ui=S.ui,rt=S.rt;S=t;S.rt={...rt,...t.rt};S.ui={...ui,tab:'pPlan'};stampMv();save();d.close();history.replaceState(null,'',location.pathname);tab('pPlan')};$('#lN').onclick=()=>{d.close();history.replaceState(null,'',location.pathname)}}catch(e){toast('共有リンクを読み込めませんでした')}}
  stampMv();save();tab(S.ui.tab||'pPick')}
-window.__T={get S(){return S},seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est};
+window.__T={get S(){return S},seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est,fileData,readFileObj,applyReplace,applyAdd,snap,cleanSnap,viewHTML,makeICS,openViewer,closeViewer,pk,upk};
 boot();
 })();
 </script>
