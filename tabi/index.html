@@ -338,8 +338,8 @@ function addCustom(i){
 function rSet(){
  const h=S.cfg.home;
  $('#pSet').innerHTML=`
- <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
- <div class="box"><h2>出発地</h2><p class="note">1日目の出発と、最後の日の帰りの計算に使います。家の場所はこの端末の中だけに保存され、ページには載りません（共有リンクには入ります）。</p>
+ <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。ただし「整理」を押したときだけ、移動時間を調べるために各場所と出発地の位置（緯度・経度）を無料の道案内サービス（OSRM）に送ります。名前や日付は送りません。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
+ <div class="box"><h2>出発地</h2><p class="note">1日目の出発と、最後の日の帰りの計算に使います。家の場所はこの端末の中だけに保存され、ページには載りません（共有リンクには入ります。「整理」を押すと道案内サービスに位置だけ送ります）。</p>
  <div class="grid"><label>名前</label><input type="text" id="hN" value="${esc(h?h.name:'自宅')}">
  <label>場所</label><input type="text" id="hL" value="${h?esc(h.lat+', '+h.lon):''}" placeholder="35.6812, 139.7671"></div>
  <div class="flex" style="margin-top:8px"><button class="btn pri" id="hSave">保存</button><button class="btn" id="hGeo">いまいる場所を使う</button></div><p class="note" id="hMsg">${h?'保存済みです。':'Googleマップで家を長押しすると出る数字を貼るか、家にいる時に「いまいる場所を使う」を押します。'}</p></div>
