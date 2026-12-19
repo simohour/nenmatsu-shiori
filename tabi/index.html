@@ -86,10 +86,16 @@ textarea{width:100%;min-height:180px;font-size:13px}
 .vft{font-size:13px;color:var(--sub);margin-top:6px}
 body.viewing{overflow:hidden}
 @media print{body.viewing>*:not(#viewer){display:none!important}body.viewing{padding:0;overflow:visible;background:#fff}#viewer{position:static;overflow:visible}#viewer .vbar{display:none}.vr{break-inside:avoid}#viewer a{color:inherit;text-decoration:none}}
-#mapWrap{max-width:760px;margin:0 auto;padding:10px 12px 0}
+#mapWrap{position:-webkit-sticky;position:sticky;top:0;z-index:15;max-width:760px;margin:0 auto;padding:8px 12px 0;background:var(--bg)}
+#mapWrap:after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:linear-gradient(rgba(0,0,0,.08),transparent);pointer-events:none}
 #map{height:300px;border-radius:12px;border:1px solid var(--line);background:#cfe3ea;z-index:0}
 @media(min-width:700px){#map{height:380px}}
-.mtools{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--sub);margin:6px 0 0}
+.mtools{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:5px 0 0}
+#mSplit{height:24px;margin:2px -12px 0;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:row-resize;-webkit-user-select:none;user-select:none}
+#mSplit i{display:block;width:56px;height:6px;border-radius:3px;background:#9fb1b8}
+#mSplit:active i,#mSplit.drag i{background:var(--main)}
+#mSplit:focus-visible{outline:2px solid var(--main)}
+.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:22px}
 .mtools label{display:inline-flex;gap:5px;align-items:center;color:var(--ink);font-weight:700}
 .mtools input[type=checkbox]{width:20px;height:20px}
 .mleg{display:flex;gap:3px 10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:4px 0 0}
@@ -772,7 +778,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <h1>旅程を組む</h1>
 <p>行きたい所を選んで日に入れ、道順と時刻を組み立てます。<a href="../erabu/">選ぶページ</a>・<a href="../">しおり</a></p>
 </header>
-<div id="mapWrap" class="hide"><div id="map" role="region" aria-label="地図"></div><div class="mtools" id="mtools"></div><div class="mleg" id="mleg"></div></div>
+<div id="mapWrap" class="hide"><div id="map" role="region" aria-label="地図"></div><div class="mtools" id="mtools"></div><div class="mleg" id="mleg"></div><div id="mSplit" role="separator" aria-orientation="horizontal" aria-label="地図の大きさを変える（上下に動かす）" tabindex="0" title="上下に動かすと地図の大きさが変わります"><i></i></div></div>
 <main>
 <section id="pPick"></section>
 <section id="pPlan" class="hide"></section>
@@ -931,17 +937,25 @@ function ensureMap(){const L=LF();if(!L)return null;if(MAP)return MAP;
  const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(MAP);
  tl.on('tileerror',()=>{if(++tErr===2&&!JP&&JAPAN.length){JP=L.polygon(JAPAN,{color:'#94a3b8',weight:1,fillColor:'#fbfcfd',fillOpacity:1,interactive:false}).addTo(MAP);JP.bringToBack()}});
  ML=L.layerGroup().addTo(MAP);
- MAP.on('popupopen',e=>{const b=e.popup.getElement()&&e.popup.getElement().querySelector('[data-goto]');if(b)b.onclick=()=>{MAP.closePopup();const r=document.getElementById('r-'+b.dataset.goto);if(r){r.scrollIntoView({behavior:'smooth',block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1800)}}});
+ MAP.on('popupopen',e=>{const b=e.popup.getElement()&&e.popup.getElement().querySelector('[data-goto]');if(b)b.onclick=()=>{MAP.closePopup();const r=document.getElementById('r-'+b.dataset.goto);if(r){const top=r.getBoundingClientRect().top+scrollY-$('#mapWrap').offsetHeight-10;try{scrollTo({top,behavior:'smooth'})}catch(_){scrollTo(0,top)}if(!$('#mapWrap').offsetHeight)r.scrollIntoView({block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1800)}}});
  return MAP}
 function pinIcon(n,c){const s=String(n);return LF().divIcon({className:'',html:`<div class="pin${s.length>2?' sm':''}" style="--c:${c}"><b>${esc(s)}</b></div>`,iconSize:[28,28],iconAnchor:[14,34],popupAnchor:[0,-30]})}
-function mapFold(){const off=!!S.ui.mapOff;$('#map').classList.toggle('hide',off);return off}
+function clampH(h){return Math.round(Math.max(100,Math.min(Number(h)||300,Math.max(160,innerHeight-170))))}
+function setMapH(h,fin){h=clampH(h);S.ui.mapH=h;$('#map').style.height=h+'px';if(MAP)MAP.invalidateSize({pan:false});if(fin)save()}
+function bindSplit(){const sp=$('#mSplit');if(!sp||sp.dataset.b)return;sp.dataset.b='1';let y0=0,h0=0,on=false;
+ sp.addEventListener('pointerdown',e=>{on=true;y0=e.clientY;h0=$('#map').offsetHeight||clampH(S.ui.mapH);sp.classList.add('drag');try{sp.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+ sp.addEventListener('pointermove',e=>{if(on){setMapH(h0+e.clientY-y0,false);e.preventDefault()}});
+ const end=()=>{if(!on)return;on=false;sp.classList.remove('drag');save();if(MAP)MAP.invalidateSize()};
+ sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);
+ sp.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){setMapH(($('#map').offsetHeight||clampH(S.ui.mapH))+(e.key==='ArrowDown'?40:-40),true);e.preventDefault()}})}
+function mapFold(){const off=!!S.ui.mapOff;$('#map').classList.toggle('hide',off);$('#mSplit').classList.toggle('hide',off);if(S.ui.mapH)$('#map').style.height=clampH(S.ui.mapH)+'px';bindSplit();return off}
 function fitTo(pts,sig){if(sig===MS)return;MS=sig;try{if(!pts.length)MAP.setView([34.6,134.5],6);else if(pts.length===1)MAP.setView(pts[0],12);else MAP.fitBounds(pts,{paddingTopLeft:[24,44],paddingBottomRight:[24,12],maxZoom:14})}catch(e){}}
 function foldBtn(){return `<button class="btn sm" id="mFold">${S.ui.mapOff?'地図を開く':'地図をたたむ'}</button>`}
 function bindFold(){const b=$('#mFold');if(b)b.onclick=()=>{S.ui.mapOff=!S.ui.mapOff;save();MS='';render();if(!S.ui.mapOff&&MAP)setTimeout(()=>{MAP.invalidateSize();MS='';render()},50)}}
 function drawPick(list){const L=LF();if(!L)return;$('#mapWrap').classList.remove('hide');const off=mapFold();
  const geo=list.map((x,n)=>({x,n:n+1})).filter(o=>o.x.lat!=null&&o.x.lon!=null);
  const used=[...new Set(geo.map(o=>catIx(o.x)))].sort((a,b)=>a-b);
- $('#mtools').innerHTML=`${foldBtn()}<span>一覧と同じ番号のピンです。${geo.length<list.length?`位置が分からない${list.length-geo.length}か所は出ていません。`:''}</span>`;
+ $('#mtools').innerHTML=`${foldBtn()}<span>一覧と同じ番号のピンです。下の線を上下に動かすと地図の大きさが変わります。${geo.length<list.length?`位置が分からない${list.length-geo.length}か所は出ていません。`:''}</span>`;
  $('#mleg').innerHTML=off?'':used.map(k=>`<span><i style="background:${CATS[k][1]}"></i>${esc(CATS[k][0])}</span>`).join('');
  bindFold();if(off)return;ensureMap();MAP.invalidateSize();ML.clearLayers();
  geo.forEach(({x,n})=>{const m=L.marker([x.lat,x.lon],{icon:pinIcon(n,catCol(x)),title:x.name,zIndexOffset:-n});
@@ -952,7 +966,7 @@ function drawPlan(i,c){const L=LF();if(!L)return;$('#mapWrap').classList.remove(
  const st=c.st;if(ok(st))pts.push({p:st,lb:i===0?'家':'出',col:'#334155',tip:`${m2t(c.dep)}発 ${st.name}`});
  let miss=0;c.rows.forEach((r,k)=>{const x=r.x;if(!ok(x)){miss++;return}const inn=isC(r.id)&&x.kind==='宿';pts.push({p:x,lb:k+1,col:inn?'#64748b':'#0d5c6b',tip:`${k+1}. ${x.name}`,tm:`${m2t(r.arr)}着${inn?'・泊まり':` → ${m2t(r.out)}発`}`})});
  if(c.home&&ok(S.cfg.home))pts.push({p:S.cfg.home,lb:'家',col:'#334155',tip:`${m2t(c.home.arr)}着 ${S.cfg.home.name||'出発地'}`});
- $('#mtools').innerHTML=`${foldBtn()}${off?'':`<label><input type="checkbox" id="mLine"${line?' checked':''}>移動の線</label>`}<span>${esc(dayShort(i))}：行く順の番号です。${line&&!off?'線は直線で結んでいます（道の形ではありません）。':''}${miss?`位置が分からない${miss}か所は出ていません。`:''}</span>`;
+ $('#mtools').innerHTML=`${foldBtn()}${off?'':`<label><input type="checkbox" id="mLine"${line?' checked':''}>移動の線</label>`}<span>${esc(dayShort(i))}：行く順の番号です。下の線を上下に動かすと地図の大きさが変わります。${line&&!off?'線は直線で結んでいます（道の形ではありません）。':''}${miss?`位置が分からない${miss}か所は出ていません。`:''}</span>`;
  $('#mleg').innerHTML='';bindFold();const cb=$('#mLine');if(cb)cb.onchange=()=>{S.ui.mline=cb.checked;save();drawPlan(i,c)};
  if(off)return;ensureMap();MAP.invalidateSize();ML.clearLayers();
  if(line&&pts.length>1){ML.addLayer(L.polyline(pts.map(o=>[o.p.lat,o.p.lon]),{color:'#0d5c6b',weight:4,opacity:.7,dashArray:'8 8',interactive:false}))}
