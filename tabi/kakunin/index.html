@@ -104,7 +104,7 @@ body.viewing{overflow:hidden}
 .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .rdot{width:22px;height:22px;display:flex;align-items:center;justify-content:center}.rdot i{width:13px;height:13px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.5)}
 .mpop .days{font-size:12px;color:var(--sub)}
-.nb{width:20px;height:20px;border-radius:5px;background:var(--c);border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.5);color:#fff;font:700 11px/16px -apple-system,sans-serif;text-align:center}
+.nb{width:18px;height:18px;border-radius:5px;background:var(--c);border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.5);color:#fff;font:700 10px/14px -apple-system,sans-serif;text-align:center}
 .pin b{transform:rotate(45deg);color:#fff;font:700 12px/1 -apple-system,sans-serif}
 .pin.sm b{font-size:10px}
 .pn{display:inline-flex;min-width:22px;height:22px;border-radius:11px;color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;padding:0 5px;margin-right:6px;vertical-align:2px}
@@ -990,7 +990,7 @@ function flyTo(id){const x=byId(id);if(!x||x.lat==null||x.lon==null){toast('こ�
  const go=()=>{if(!MAP)return;MAP.invalidateSize();MAP.closePopup();MAP.setView([x.lat,x.lon],Math.max(16,Math.min(MAP.getZoom(),17)),{animate:true});nearby(x)};
  if(S.ui.mapOff){S.ui.mapOff=false;save();MS='';render();setTimeout(go,80)}else go()}
 const NBK=[['コ','#e11d48','コンビニ'],['P','#2563eb','駐車場']];
-function nbDraw(list){const L=LF();if(!L||!NB)return;NB.clearLayers();list.forEach(o=>{const k=NBK[o.k];NB.addLayer(L.marker([o.lat,o.lon],{icon:L.divIcon({className:'',html:`<div class="nb" style="--c:${k[1]}">${k[0]}</div>`,iconSize:[20,20],iconAnchor:[10,10]}),interactive:false,keyboard:false,zIndexOffset:-2000}))})}
+function nbDraw(list){const L=LF();if(!L||!NB)return;NB.clearLayers();list.forEach(o=>{const k=NBK[o.k];NB.addLayer(L.marker([o.lat,o.lon],{icon:L.divIcon({className:'',html:`<div class="nb" style="--c:${k[1]}">${k[0]}</div>`,iconSize:[18,18],iconAnchor:[9,9]}),interactive:false,keyboard:false,zIndexOffset:-2000}))})}
 let NBseq=0;
 async function nearby(x){const key=(+x.lat).toFixed(4)+','+(+x.lon).toFixed(4);const my=++NBseq;
  if(NBC[key]){nbDraw(NBC[key]);nbMsg(NBC[key]);return}
@@ -1002,9 +1002,10 @@ async function nearby(x){const key=(+x.lat).toFixed(4)+','+(+x.lon).toFixed(4);c
  if(my!==NBseq)return;
  if(!js){toast('近くのコンビニと駐車場を調べられませんでした');return}
  const list=[];(js.elements||[]).forEach(e=>{const t=e.tags||{};const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null||lo==null)return;
-  const k=t.shop==='convenience'?0:t.amenity==='parking'?1:-1;if(k<0)return;if(k===1&&(t.access==='private'||t.access==='no'))return;list.push({k,lat:la,lon:lo})});
+  const k=t.shop==='convenience'?0:t.amenity==='parking'?1:-1;if(k<0)return;if(k===1&&(t.access==='private'||t.access==='no'))return;list.push({k,lat:la,lon:lo,d:Math.hypot(la-x.lat,(lo-x.lon)*Math.cos(x.lat*Math.PI/180))})});
+ const pick=(k,n)=>list.filter(o=>o.k===k).sort((a,b)=>a.d-b.d).slice(0,n);const near=pick(0,5).concat(pick(1,8));list.length=0;list.push(...near);
  NBC[key]=list;nbDraw(list);nbMsg(list)}
-function nbMsg(list){const c=list.filter(o=>o.k===0).length,p=list.length-c;toast(c||p?`近くにコンビニ${c}件・駐車場${p}件（コ・Pの印）`:'近くにコンビニと駐車場の登録がありません')}
+function nbMsg(list){const c=list.filter(o=>o.k===0).length,p=list.length-c;toast(c||p?`近いコンビニ${c}件・駐車場${p}件に印をつけました（コ・P）`:'近くにコンビニと駐車場の登録がありません')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fly]');if(b){e.preventDefault();flyTo(b.dataset.fly)}});
 // 画面
 function tab(t){S.ui.tab=t;save();document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['pPick','pPlan','pSet'].forEach(p=>$('#'+p).classList.toggle('hide',p!==t));$('#mapWrap').classList.toggle('hide',t==='pSet'||!LF());MS='';render();scrollTo(0,0)}
