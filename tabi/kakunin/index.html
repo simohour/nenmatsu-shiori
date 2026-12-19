@@ -936,7 +936,7 @@ function ensureMap(){const L=LF();if(!L)return null;if(MAP)return MAP;
  return MAP}
 function pinIcon(n,c){const s=String(n);return LF().divIcon({className:'',html:`<div class="pin${s.length>2?' sm':''}" style="--c:${c}"><b>${esc(s)}</b></div>`,iconSize:[28,28],iconAnchor:[14,34],popupAnchor:[0,-30]})}
 function mapFold(){const off=!!S.ui.mapOff;$('#map').classList.toggle('hide',off);return off}
-function fitTo(pts,sig){if(sig===MS)return;MS=sig;try{if(!pts.length)MAP.setView([34.6,134.5],6);else if(pts.length===1)MAP.setView(pts[0],12);else MAP.fitBounds(pts,{padding:[30,30],maxZoom:14})}catch(e){}}
+function fitTo(pts,sig){if(sig===MS)return;MS=sig;try{if(!pts.length)MAP.setView([34.6,134.5],6);else if(pts.length===1)MAP.setView(pts[0],12);else MAP.fitBounds(pts,{paddingTopLeft:[24,44],paddingBottomRight:[24,12],maxZoom:14})}catch(e){}}
 function foldBtn(){return `<button class="btn sm" id="mFold">${S.ui.mapOff?'地図を開く':'地図をたたむ'}</button>`}
 function bindFold(){const b=$('#mFold');if(b)b.onclick=()=>{S.ui.mapOff=!S.ui.mapOff;save();MS='';render();if(!S.ui.mapOff&&MAP)setTimeout(()=>{MAP.invalidateSize();MS='';render()},50)}}
 function drawPick(list){const L=LF();if(!L)return;$('#mapWrap').classList.remove('hide');const off=mapFold();
