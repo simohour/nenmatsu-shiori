@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ja">
-<head>
+<head><meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>旅程を組む（確認用）</title><meta name="robots" content="noindex">
+<title>旅程を組む（確認用）</title>
 <style>
 :root{--bg:#f4f6f7;--card:#fff;--ink:#16252b;--sub:#5b6b72;--line:#dde3e6;--main:#0d5c6b;--y:#c2410c;--m:#1d4ed8;--ok:#15803d;--bad:#b91c1c;--warn:#a16207}
 *{box-sizing:border-box}
@@ -996,8 +996,9 @@ async function nearby(x){const key=(+x.lat).toFixed(4)+','+(+x.lon).toFixed(4);c
  if(NBC[key]){nbDraw(NBC[key]);nbMsg(NBC[key]);return}
  if(NB)NB.clearLayers();toast('近くのコンビニと駐車場を探しています');
  const q=`[out:json][timeout:20];(nwr["shop"="convenience"](around:700,${x.lat},${x.lon});nwr["amenity"="parking"](around:700,${x.lat},${x.lon}););out center 120;`;
- const eps=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let js=null;
- for(const ep of eps){try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(r.ok){js=await r.json();break}}catch(e){}}
+ const eps=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];let js=null;
+ for(const ep of eps){if(my!==NBseq)return;const ac=typeof AbortController!=='undefined'?new AbortController():null;const tm=ac?setTimeout(()=>ac.abort(),12000):0;
+  try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ac?ac.signal:undefined});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.elements)&&!j.remark){js=j;break}}}catch(e){}finally{if(tm)clearTimeout(tm)}}
  if(my!==NBseq)return;
  if(!js){toast('近くのコンビニと駐車場を調べられませんでした');return}
  const list=[];(js.elements||[]).forEach(e=>{const t=e.tags||{};const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null||lo==null)return;
@@ -1154,7 +1155,7 @@ function addCustom(i){
 function rSet(){
  const h=S.cfg.home;
  $('#pSet').innerHTML=`
- <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。地図の絵は OpenStreetMap から読み込みます（見ている範囲の地図の絵を取りに行くだけで、名前や日付は送りません）。また「整理」を押したときだけ、移動時間を調べるために各場所と出発地の位置（緯度・経度）を無料の道案内サービス（OSRM）に送ります。名前や日付は送りません。場所の名前を押したときは、近くのコンビニと駐車場を探すために、その場所の位置だけを OpenStreetMap の無料の検索サービス（Overpass）に送ります。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
+ <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。地図の絵は OpenStreetMap から読み込みます（見ている範囲の地図の絵を取りに行くだけで、名前や日付は送りません）。また「整理」を押したときだけ、移動時間を調べるために各場所と出発地の位置（緯度・経度）を無料の道案内サービス（OSRM）に送ります。名前や日付は送りません。場所の名前を押したときは、近くのコンビニと駐車場を探すために、その場所の位置だけを OpenStreetMap の地図データを調べる無料の検索サービス（Overpass。つながらないときは同じ仕組みの別の公開サーバー）に送ります。名前や日付は送りません。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
  <div class="box"><h2>出発地</h2><p class="note">1日目の出発と、最後の日の帰りの計算に使います。家の場所はこの端末の中だけに保存され、ページには載りません（共有リンクには入ります。「整理」を押すと道案内サービスに位置だけ送ります）。</p>
  <div class="grid"><label>名前</label><input type="text" id="hN" value="${esc(h?h.name:'自宅')}">
  <label>場所</label><input type="text" id="hL" value="${h?esc(h.lat+', '+h.lon):''}" placeholder="35.6812, 139.7671"></div>
