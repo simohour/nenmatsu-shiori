@@ -104,6 +104,7 @@ body.viewing{overflow:hidden}
 .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .rdot{width:22px;height:22px;display:flex;align-items:center;justify-content:center}.rdot i{width:13px;height:13px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.5)}
 .mpop .days{font-size:12px;color:var(--sub)}
+.nb{width:18px;height:18px;border-radius:5px;background:var(--c);border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.5);color:#fff;font:700 10px/14px -apple-system,sans-serif;text-align:center}
 .pin b{transform:rotate(45deg);color:#fff;font:700 12px/1 -apple-system,sans-serif}
 .pin.sm b{font-size:10px}
 .pn{display:inline-flex;min-width:22px;height:22px;border-radius:11px;color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;padding:0 5px;margin-right:6px;vertical-align:2px}
@@ -939,13 +940,13 @@ const CATS=[['音楽','#7c3aed',/音楽|レコード|ライブ|クラブ/],['温
 function catIx(x){const s=x?(isC(x.id)?x.kind:x.cat)||'':'';for(let k=0;k<CATS.length-1;k++)if(CATS[k][2].test(s))return k;return CATS.length-1}
 const catCol=x=>CATS[catIx(x)][1];
 let JAPAN=[];try{JAPAN=JSON.parse(document.getElementById('jp').textContent)}catch(e){}
-let MAP=null,ML=null,MS='',JP=null,tErr=0,MK={};
+let MAP=null,ML=null,NB=null,MS='',JP=null,tErr=0,MK={};const NBC={};
 function LF(){return window.L&&window.L.map&&window.L.divIcon?window.L:null}
 function ensureMap(){const L=LF();if(!L)return null;if(MAP)return MAP;
  MAP=L.map('map',{zoomSnap:0.5}).setView([34.6,134.5],6);
  const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(MAP);
  tl.on('tileerror',()=>{if(++tErr===2&&!JP&&JAPAN.length){JP=L.polygon(JAPAN,{color:'#94a3b8',weight:1,fillColor:'#fbfcfd',fillOpacity:1,interactive:false}).addTo(MAP);JP.bringToBack()}});
- ML=L.layerGroup().addTo(MAP);
+ ML=L.layerGroup().addTo(MAP);NB=L.layerGroup().addTo(MAP);
  MAP.on('popupopen',e=>{const pu=e.popup.getElement()&&e.popup.getElement().querySelector('[data-put]');if(pu)pu.onclick=()=>{MAP.closePopup();const d=Number(pu.dataset.d);moveTo(pu.dataset.put,d);const x=byId(pu.dataset.put);toast((x?x.name:'')+'を'+dayDate(d)+'に入れました');render()};const b=e.popup.getElement()&&e.popup.getElement().querySelector('[data-goto]');if(b)b.onclick=()=>{MAP.closePopup();const r=document.getElementById('r-'+b.dataset.goto);if(r){const top=r.getBoundingClientRect().top+scrollY-$('#mapWrap').offsetHeight-10;try{scrollTo({top,behavior:'smooth'})}catch(_){scrollTo(0,top)}if(!$('#mapWrap').offsetHeight)r.scrollIntoView({block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1800)}}});
  return MAP}
 function pinIcon(n,c){const s=String(n);return LF().divIcon({className:'',html:`<div class="pin${s.length>2?' sm':''}" style="--c:${c}"><b>${esc(s)}</b></div>`,iconSize:[28,28],iconAnchor:[14,34],popupAnchor:[0,-30]})}
@@ -958,7 +959,7 @@ function bindSplit(){const sp=$('#mSplit');if(!sp||sp.dataset.b)return;sp.datase
  sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);
  sp.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){setMapH(($('#map').offsetHeight||clampH(S.ui.mapH))+(e.key==='ArrowDown'?40:-40),true);e.preventDefault()}})}
 function mapFold(){const off=!!S.ui.mapOff;$('#map').classList.toggle('hide',off);$('#mSplit').classList.toggle('hide',off);if(S.ui.mapH)$('#map').style.height=clampH(S.ui.mapH)+'px';bindSplit();return off}
-function fitTo(pts,sig){if(sig===MS)return;MS=sig;try{if(!pts.length)MAP.setView([34.6,134.5],6);else if(pts.length===1)MAP.setView(pts[0],12);else MAP.fitBounds(pts,{paddingTopLeft:[24,44],paddingBottomRight:[24,12],maxZoom:14})}catch(e){}}
+function fitTo(pts,sig){if(sig===MS)return;MS=sig;if(NB)NB.clearLayers();try{if(!pts.length)MAP.setView([34.6,134.5],6);else if(pts.length===1)MAP.setView(pts[0],12);else MAP.fitBounds(pts,{paddingTopLeft:[24,44],paddingBottomRight:[24,12],maxZoom:14})}catch(e){}}
 function foldBtn(){return `<button class="btn sm" id="mFold">${S.ui.mapOff?'地図を開く':'地図をたたむ'}</button>`}
 function bindFold(){const b=$('#mFold');if(b)b.onclick=()=>{S.ui.mapOff=!S.ui.mapOff;save();MS='';render();if(!S.ui.mapOff&&MAP)setTimeout(()=>{MAP.invalidateSize();MS='';render()},50)}}
 function drawPick(list){const L=LF();if(!L)return;$('#mapWrap').classList.remove('hide');const off=mapFold();
@@ -986,8 +987,26 @@ function drawPlan(i,c){const L=LF();if(!L)return;$('#mapWrap').classList.remove(
  pts.forEach((o,k)=>{const m=L.marker([o.p.lat,o.p.lon],{icon:pinIcon(o.lb,o.col),title:o.tip,zIndexOffset:k});if(o.id)MK[o.id]=m;m.bindPopup(`<b>${esc(o.tip)}</b>${o.tm?`<br>${esc(o.tm)}`:''}`);ML.addLayer(m)});
  fitTo(pts.map(o=>[o.p.lat,o.p.lon]),'d'+i+'|'+pts.map(o=>o.p.lat+','+o.p.lon).join(';'))}
 function flyTo(id){const x=byId(id);if(!x||x.lat==null||x.lon==null){toast('この場所は位置が分かりません');return}
- const go=()=>{if(!MAP)return;MAP.invalidateSize();MAP.setView([x.lat,x.lon],Math.max(15,Math.min(MAP.getZoom(),17)),{animate:true});const m=MK[id];if(m)setTimeout(()=>{try{m.openPopup()}catch(_){}},300)};
+ const go=()=>{if(!MAP)return;MAP.invalidateSize();MAP.closePopup();MAP.setView([x.lat,x.lon],Math.max(16,Math.min(MAP.getZoom(),17)),{animate:true});nearby(x)};
  if(S.ui.mapOff){S.ui.mapOff=false;save();MS='';render();setTimeout(go,80)}else go()}
+const NBK=[['コ','#e11d48','コンビニ'],['P','#2563eb','駐車場']];
+function nbDraw(list){const L=LF();if(!L||!NB)return;NB.clearLayers();list.forEach(o=>{const k=NBK[o.k];NB.addLayer(L.marker([o.lat,o.lon],{icon:L.divIcon({className:'',html:`<div class="nb" style="--c:${k[1]}">${k[0]}</div>`,iconSize:[18,18],iconAnchor:[9,9]}),interactive:false,keyboard:false,zIndexOffset:-2000}))})}
+let NBseq=0,NBdbg=[];
+async function nearby(x){const key=(+x.lat).toFixed(4)+','+(+x.lon).toFixed(4);const my=++NBseq;
+ if(NBC[key]){nbDraw(NBC[key]);nbMsg(NBC[key]);return}
+ if(NB)NB.clearLayers();NBdbg=[];toast('近くのコンビニと駐車場を探しています');
+ const q=`[out:json][timeout:20];(nwr["shop"="convenience"](around:700,${x.lat},${x.lon});nwr["amenity"="parking"](around:700,${x.lat},${x.lon}););out center 120;`;
+ const eps=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];let js=null;
+ for(let round=0;round<3&&!js;round++){if(round){if(!NBdbg.some(v=>v===429||v===502||v===503||v===504))break;toast('検索サービスが混んでいるので、少し待って探し直しています');await new Promise(r=>setTimeout(r,2500*round));if(my!==NBseq)return}
+ for(const ep of eps){if(my!==NBseq)return;const ac=typeof AbortController!=='undefined'?new AbortController():null;const tm=ac?setTimeout(()=>ac.abort(),12000):0;
+  try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ac?ac.signal:undefined});NBdbg.push(r.status);if(r.ok){const j=await r.json();if(j&&Array.isArray(j.elements)&&!j.remark){js=j;break}NBdbg.push('bad')}}catch(e){NBdbg.push(String(e&&e.name||e).slice(0,20))}finally{if(tm)clearTimeout(tm)}}}
+ if(my!==NBseq)return;
+ if(!js){toast('近くのコンビニと駐車場を調べられませんでした。少したってからもう一度名前を押してください'+(location.pathname.includes('kakunin')?' '+NBdbg.join(','):''));NBdbg=[];return}NBdbg=[];
+ const list=[];(js.elements||[]).forEach(e=>{const t=e.tags||{};const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null||lo==null)return;
+  const k=t.shop==='convenience'?0:t.amenity==='parking'?1:-1;if(k<0)return;if(k===1&&(t.access==='private'||t.access==='no'))return;list.push({k,lat:la,lon:lo,d:Math.hypot(la-x.lat,(lo-x.lon)*Math.cos(x.lat*Math.PI/180))})});
+ const pick=(k,n)=>list.filter(o=>o.k===k).sort((a,b)=>a.d-b.d).slice(0,n);const near=pick(0,5).concat(pick(1,8));list.length=0;list.push(...near);
+ NBC[key]=list;nbDraw(list);nbMsg(list)}
+function nbMsg(list){const c=list.filter(o=>o.k===0).length,p=list.length-c;toast(c||p?`近いコンビニ${c}件・駐車場${p}件に印をつけました（コ・P）`:'近くにコンビニと駐車場の登録がありません')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fly]');if(b){e.preventDefault();flyTo(b.dataset.fly)}});
 // 画面
 function tab(t){S.ui.tab=t;save();document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['pPick','pPlan','pSet'].forEach(p=>$('#'+p).classList.toggle('hide',p!==t));$('#mapWrap').classList.toggle('hide',t==='pSet'||!LF());MS='';render();scrollTo(0,0)}
@@ -1138,7 +1157,7 @@ function addCustom(i){
 function rSet(){
  const h=S.cfg.home;
  $('#pSet').innerHTML=`
- <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。地図の絵は OpenStreetMap から読み込みます（見ている範囲の地図の絵を取りに行くだけで、名前や日付は送りません）。また「整理」を押したときだけ、移動時間を調べるために各場所と出発地の位置（緯度・経度）を無料の道案内サービス（OSRM）に送ります。名前や日付は送りません。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
+ <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。地図の絵は OpenStreetMap から読み込みます（見ている範囲の地図の絵を取りに行くだけで、名前や日付は送りません）。また「整理」を押したときだけ、移動時間を調べるために各場所と出発地の位置（緯度・経度）を無料の道案内サービス（OSRM）に送ります。名前や日付は送りません。場所の名前を押したときは、近くのコンビニと駐車場を探すために、その場所の位置だけを OpenStreetMap の地図データを調べる無料の検索サービス（Overpass。つながらないときは同じ仕組みの別の公開サーバー）に送ります。名前や日付は送りません。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
  <div class="box"><h2>出発地</h2><p class="note">1日目の出発と、最後の日の帰りの計算に使います。家の場所はこの端末の中だけに保存され、ページには載りません（共有リンクには入ります。「整理」を押すと道案内サービスに位置だけ送ります）。</p>
  <div class="grid"><label>名前</label><input type="text" id="hN" value="${esc(h?h.name:'自宅')}">
  <label>場所</label><input type="text" id="hL" value="${h?esc(h.lat+', '+h.lon):''}" placeholder="35.6812, 139.7671"></div>
@@ -1265,7 +1284,7 @@ function openViewer(v,link){const home=VW&&!VW.link?VW.home:false;VW={link,home,
 // 画面
 async function boot(){const mv=location.hash.match(/^#v=([zj][A-Za-z0-9_-]+)$/);if(mv){try{openViewer(cleanSnap(JSON.parse(await upk(mv[1]))),true)}catch(e){toast('旅程表を開けませんでした')}}const m=location.hash.match(/^#p=([zj][A-Za-z0-9_-]+)$/);if(m){try{const t=await unpack(m[1]);const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">共有された旅程</h2><p class="note">このリンクの旅程を読み込みますか？このスマホに今ある旅程は置き換わります。</p><div class="flex"><button class="btn pri" id="lY">読み込む</button><button class="btn" id="lN">やめる</button></div>`;const d=$('#dlg');d.showModal();$('#lY').onclick=()=>{const ui=S.ui,rt=S.rt;S=t;S.rt={...rt,...t.rt};S.ui={...ui,tab:'pPlan'};stampMv();save();d.close();history.replaceState(null,'',location.pathname);tab('pPlan')};$('#lN').onclick=()=>{d.close();history.replaceState(null,'',location.pathname)}}catch(e){toast('共有リンクを読み込めませんでした')}}
  stampMv();save();tab(S.ui.tab||'pPick')}
-window.__T={get S(){return S},seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est,fileData,readFileObj,applyReplace,applyAdd,snap,cleanSnap,viewHTML,makeICS,openViewer,closeViewer,pk,upk,drawPick,drawPlan,flyTo,get MK(){return MK},catIx,CATS,LF,dayPick,townOf,dayDate,get MAP(){return MAP}};
+window.__T={get S(){return S},seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est,fileData,readFileObj,applyReplace,applyAdd,snap,cleanSnap,viewHTML,makeICS,openViewer,closeViewer,pk,upk,drawPick,drawPlan,flyTo,nearby,get NB(){return NB},get MK(){return MK},catIx,CATS,LF,dayPick,townOf,dayDate,get MAP(){return MAP}};
 boot();
 })();
 </script>
