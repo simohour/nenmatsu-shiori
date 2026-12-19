@@ -58,6 +58,7 @@ input[type=time]{width:110px}
 .pt.end:before{background:#64748b}
 .pt .tm{font-weight:800;font-size:15px}
 .pt .nm{font-weight:700}
+.fly{all:unset;cursor:pointer;color:inherit;font-weight:inherit;text-decoration:underline dotted rgba(13,92,107,.55);text-underline-offset:3px;-webkit-tap-highlight-color:rgba(13,92,107,.15)}.fly:focus-visible{outline:2px solid #0d5c6b;outline-offset:2px}
 .num{display:inline-block;background:var(--main);color:#fff;border-radius:6px;font-size:12px;padding:0 6px;margin-right:6px}
 .leg{font-size:13px;color:var(--sub);margin:4px 0 4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .leg b{color:var(--ink)}
@@ -938,7 +939,7 @@ const CATS=[['音楽','#7c3aed',/音楽|レコード|ライブ|クラブ/],['温
 function catIx(x){const s=x?(isC(x.id)?x.kind:x.cat)||'':'';for(let k=0;k<CATS.length-1;k++)if(CATS[k][2].test(s))return k;return CATS.length-1}
 const catCol=x=>CATS[catIx(x)][1];
 let JAPAN=[];try{JAPAN=JSON.parse(document.getElementById('jp').textContent)}catch(e){}
-let MAP=null,ML=null,MS='',JP=null,tErr=0;
+let MAP=null,ML=null,MS='',JP=null,tErr=0,MK={};
 function LF(){return window.L&&window.L.map&&window.L.divIcon?window.L:null}
 function ensureMap(){const L=LF();if(!L)return null;if(MAP)return MAP;
  MAP=L.map('map',{zoomSnap:0.5}).setView([34.6,134.5],6);
@@ -965,25 +966,29 @@ function drawPick(list){const L=LF();if(!L)return;$('#mapWrap').classList.remove
  const used=[...new Set(geo.map(o=>catIx(o.x)))].sort((a,b)=>a-b);
  $('#mtools').innerHTML=`${foldBtn()}<span>一覧と同じ番号のピンです。下の線を上下に動かすと地図の大きさが変わります。${geo.length<list.length?`位置が分からない${list.length-geo.length}か所は出ていません。`:''}</span>`;
  $('#mleg').innerHTML=off?'':used.map(k=>`<span><i style="background:${CATS[k][1]}"></i>${esc(CATS[k][0])}</span>`).join('');
- bindFold();if(off)return;ensureMap();MAP.invalidateSize();ML.clearLayers();
+ bindFold();if(off)return;ensureMap();MAP.invalidateSize();ML.clearLayers();MK={};
  geo.forEach(({x,n})=>{const m=L.marker([x.lat,x.lon],{icon:pinIcon(n,catCol(x)),title:x.name,zIndexOffset:-n});
-  m.bindPopup(()=>{const d=dayOf(x.id);return `<b>${n}. ${esc(x.name)}</b> ${wtag(x.id)}<br><span class="meta">${esc(x.cat||x.kind||'')}・${esc(x.region||'自分で足した所')}${d>=0?'・'+esc(dayShort(d)):''}</span><br><button class="btn sm" data-goto="${esc(x.id)}">一覧で見る</button>`});ML.addLayer(m)});
+  MK[x.id]=m;m.bindPopup(()=>{const d=dayOf(x.id);return `<b>${n}. ${esc(x.name)}</b> ${wtag(x.id)}<br><span class="meta">${esc(x.cat||x.kind||'')}・${esc(x.region||'自分で足した所')}${d>=0?'・'+esc(dayShort(d)):''}</span><br><button class="btn sm" data-goto="${esc(x.id)}">一覧で見る</button>`});ML.addLayer(m)});
  fitTo(geo.map(o=>[o.x.lat,o.x.lon]),'p|'+geo.map(o=>o.x.id).join(','))}
 function drawPlan(i,c){const L=LF();if(!L)return;$('#mapWrap').classList.remove('hide');const off=mapFold();
  const line=S.ui.mline!==false;const pts=[];const ok=p=>p&&p.lat!=null&&p.lon!=null;
  const st=c.st;if(ok(st))pts.push({p:st,lb:i===0?'家':'出',col:'#334155',tip:`${m2t(c.dep)}発 ${st.name}`});
- let miss=0;c.rows.forEach((r,k)=>{const x=r.x;if(!ok(x)){miss++;return}const inn=isC(r.id)&&x.kind==='宿';pts.push({p:x,lb:k+1,col:inn?'#64748b':'#0d5c6b',tip:`${k+1}. ${x.name}`,tm:`${m2t(r.arr)}着${inn?'・泊まり':` → ${m2t(r.out)}発`}`})});
+ let miss=0;c.rows.forEach((r,k)=>{const x=r.x;if(!ok(x)){miss++;return}const inn=isC(r.id)&&x.kind==='宿';pts.push({id:r.id,p:x,lb:k+1,col:inn?'#64748b':'#0d5c6b',tip:`${k+1}. ${x.name}`,tm:`${m2t(r.arr)}着${inn?'・泊まり':` → ${m2t(r.out)}発`}`})});
  if(c.home&&ok(S.cfg.home))pts.push({p:S.cfg.home,lb:'家',col:'#334155',tip:`${m2t(c.home.arr)}着 ${S.cfg.home.name||'出発地'}`});
  const rest=S.ui.mrest!==false;const rl=rest&&!off?P.concat(S.custom).filter(x=>ok(x)&&dayOf(x.id)<0):[];
  $('#mtools').innerHTML=`${foldBtn()}${off?'':`<label><input type="checkbox" id="mLine"${line?' checked':''}>移動の線</label><label><input type="checkbox" id="mRest"${rest?' checked':''}>外れた候補</label>`}${miss?`<span>位置が分からない${miss}か所は出ていません。</span>`:''}`;
  const ru=[...new Set(rl.map(catIx))].sort((a,b)=>a-b);
  $('#mleg').innerHTML=ru.map(k=>`<span><i style="background:${CATS[k][1]}"></i>${esc(CATS[k][0])}</span>`).join('');bindFold();const cb=$('#mLine');if(cb)cb.onchange=()=>{S.ui.mline=cb.checked;save();drawPlan(i,c)};const cr=$('#mRest');if(cr)cr.onchange=()=>{S.ui.mrest=cr.checked;save();drawPlan(i,c)};
- if(off)return;ensureMap();MAP.invalidateSize();ML.clearLayers();
+ if(off)return;ensureMap();MAP.invalidateSize();ML.clearLayers();MK={};
  if(line&&pts.length>1){ML.addLayer(L.polyline(pts.map(o=>[o.p.lat,o.p.lon]),{color:'#0d5c6b',weight:4,opacity:.7,dashArray:'8 8',interactive:false}))}
- rl.forEach(x=>{const m=L.marker([x.lat,x.lon],{icon:L.divIcon({className:'',html:`<div class="rdot" style="--c:${catCol(x)}"><i></i></div>`,iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-8]}),title:x.name,zIndexOffset:-1000});
+ rl.forEach(x=>{const m=L.marker([x.lat,x.lon],{icon:L.divIcon({className:'',html:`<div class="rdot" style="--c:${catCol(x)}"><i></i></div>`,iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-8]}),title:x.name,zIndexOffset:-1000});MK[x.id]=m;
   m.bindPopup(()=>`<div class="mpop"><b>${esc(x.name)}</b> ${wtag(x.id)}${!isC(x.id)?mk(x.y4):''}<br><span class="meta">${esc(x.cat||x.kind||'')}・${esc(x.region||'自分で足した所')}</span>${x.days?`<div class="days">年末年始：${esc(x.days)}</div>`:''}${x.hl?`<div>${esc(x.hl)}</div>`:''}<button class="btn sm pri" data-put="${esc(x.id)}" data-d="${i}" style="margin-top:6px">${esc(dayDate(i))}に入れる</button></div>`);ML.addLayer(m)});
- pts.forEach((o,k)=>{const m=L.marker([o.p.lat,o.p.lon],{icon:pinIcon(o.lb,o.col),title:o.tip,zIndexOffset:k});m.bindPopup(`<b>${esc(o.tip)}</b>${o.tm?`<br>${esc(o.tm)}`:''}`);ML.addLayer(m)});
+ pts.forEach((o,k)=>{const m=L.marker([o.p.lat,o.p.lon],{icon:pinIcon(o.lb,o.col),title:o.tip,zIndexOffset:k});if(o.id)MK[o.id]=m;m.bindPopup(`<b>${esc(o.tip)}</b>${o.tm?`<br>${esc(o.tm)}`:''}`);ML.addLayer(m)});
  fitTo(pts.map(o=>[o.p.lat,o.p.lon]),'d'+i+'|'+pts.map(o=>o.p.lat+','+o.p.lon).join(';'))}
+function flyTo(id){const x=byId(id);if(!x||x.lat==null||x.lon==null){toast('この場所は位置が分かりません');return}
+ const go=()=>{if(!MAP)return;MAP.invalidateSize();MAP.setView([x.lat,x.lon],Math.max(15,Math.min(MAP.getZoom(),17)),{animate:true});const m=MK[id];if(m)setTimeout(()=>{try{m.openPopup()}catch(_){}},300)};
+ if(S.ui.mapOff){S.ui.mapOff=false;save();MS='';render();setTimeout(go,80)}else go()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fly]');if(b){e.preventDefault();flyTo(b.dataset.fly)}});
 // 画面
 function tab(t){S.ui.tab=t;save();document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['pPick','pPlan','pSet'].forEach(p=>$('#'+p).classList.toggle('hide',p!==t));$('#mapWrap').classList.toggle('hide',t==='pSet'||!LF());MS='';render();scrollTo(0,0)}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
@@ -1004,7 +1009,7 @@ function rPick(){
  <div class="chips" id="fc">${F.map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
  <div class="chips" id="rc"><button data-r="all" class="${r==='all'?'on':''}">すべての地域</button>${regions.concat(S.custom.length?['自分で足した所']:[]).map(x=>`<button data-r="${esc(x)}" class="${r===x?'on':''}">${esc(x)}</button>`).join('')}</div>
  <p class="meta">${list.length}か所を表示</p>
- ${list.map((x,n)=>{const W=w(x.id);return `<div class="row" id="r-${esc(x.id)}"><h3><span class="pn" style="background:${catCol(x)}">${n+1}</span>${esc(x.name)}${isC(x.id)?'':mk(x.y4)}</h3><div class="meta">${esc(x.cat||x.kind)}・${esc(x.region||'自分で足した所')}</div>${x.hl?`<p class="hl">${esc(x.hl)}</p>`:''}${x.days?`<p class="days">年末年始：${esc(x.days)}</p>`:''}
+ ${list.map((x,n)=>{const W=w(x.id);return `<div class="row" id="r-${esc(x.id)}"><h3><span class="pn" style="background:${catCol(x)}">${n+1}</span>${x.lat!=null?`<button class="fly" data-fly="${esc(x.id)}" aria-label="${esc(x.name)}を地図で見る">${esc(x.name)}</button>`:esc(x.name)}${isC(x.id)?'':mk(x.y4)}</h3><div class="meta">${esc(x.cat||x.kind)}・${esc(x.region||'自分で足した所')}</div>${x.hl?`<p class="hl">${esc(x.hl)}</p>`:''}${x.days?`<p class="days">年末年始：${esc(x.days)}</p>`:''}
  <div class="acts"><button class="who y${W.Y?' on':''}" data-w="Y" data-id="${esc(x.id)}" aria-pressed="${!!W.Y}">Y</button><button class="who m${W.M?' on':''}" data-w="M" data-id="${esc(x.id)}" aria-pressed="${!!W.M}">M</button>${daySel(x.id)}</div></div>`}).join('')||'<p class="note">当てはまる所がありません。</p>'}`;
  $('#q').oninput=e=>{S.ui.q=e.target.value;save();clearTimeout(rPick.t);rPick.t=setTimeout(()=>{const p=e.target.selectionStart;rPick();const q2=$('#q');q2.focus();q2.setSelectionRange(p,p)},250)};
  $('#fc').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ui.f=b.dataset.f;save();rPick()};
@@ -1034,7 +1039,7 @@ function rPlan(){
   const gl=gleg(r.prev,x,i,r.legDep);
   return `<div class="leg">移動 <b>${r.mv!=null?dur(r.mv):'？'}</b>（${r.e?`約${r.e.km}km・`:''}${srcName(r)}） ＋余裕 ${r.b}分${gl?` <a class="glink" href="${esc(gl)}" target="_blank" rel="noopener">地図で確認</a>`:''}${r.stale?`<br><span class="late">前の所が変わったので、手で入れた${I.mv}分は使っていません</span>`:''}</div>
   <div class="pt"><div><span class="num">${k+1}</span><span class="tm">${m2t(r.arr)}着</span>${r.wait?` <span class="wait">${r.wait}分待ち</span>`:''}${r.late?` <span class="late">${r.late}分遅れ</span>`:''} ${x&&isC(r.id)&&x.kind==='宿'?' <span class="meta">泊まり</span>':` → <span class="tm">${m2t(r.out)}発</span>`}</div>
-  <div class="nm">${esc(nm)} ${wtag(r.id)}${x&&!isC(r.id)?mk(x.y4):''}</div>${x&&x.days?`<div class="days">年末年始：${esc(x.days)}</div>`:''}
+  <div class="nm">${x&&x.lat!=null?`<button class="fly" data-fly="${esc(r.id)}" aria-label="${esc(nm)}を地図で見る">${esc(nm)}</button>`:esc(nm)} ${wtag(r.id)}${x&&!isC(r.id)?mk(x.y4):''}</div>${x&&x.days?`<div class="days">年末年始：${esc(x.days)}</div>`:''}
   <details${S.ui.open===r.id?' open':''} data-open="${esc(r.id)}"><summary>時間・駐車場を直す</summary>
   <div class="grid">
   <label>移動（分）</label><span><input type="number" inputmode="numeric" min="0" data-k="mv" data-id="${esc(r.id)}" data-from="${esc(r.pid)}" value="${I.mv??''}" placeholder="${r.e?r.e.min:'分'}"> <span class="mini">空なら自動</span></span>
@@ -1260,7 +1265,7 @@ function openViewer(v,link){const home=VW&&!VW.link?VW.home:false;VW={link,home,
 // 画面
 async function boot(){const mv=location.hash.match(/^#v=([zj][A-Za-z0-9_-]+)$/);if(mv){try{openViewer(cleanSnap(JSON.parse(await upk(mv[1]))),true)}catch(e){toast('旅程表を開けませんでした')}}const m=location.hash.match(/^#p=([zj][A-Za-z0-9_-]+)$/);if(m){try{const t=await unpack(m[1]);const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">共有された旅程</h2><p class="note">このリンクの旅程を読み込みますか？このスマホに今ある旅程は置き換わります。</p><div class="flex"><button class="btn pri" id="lY">読み込む</button><button class="btn" id="lN">やめる</button></div>`;const d=$('#dlg');d.showModal();$('#lY').onclick=()=>{const ui=S.ui,rt=S.rt;S=t;S.rt={...rt,...t.rt};S.ui={...ui,tab:'pPlan'};stampMv();save();d.close();history.replaceState(null,'',location.pathname);tab('pPlan')};$('#lN').onclick=()=>{d.close();history.replaceState(null,'',location.pathname)}}catch(e){toast('共有リンクを読み込めませんでした')}}
  stampMv();save();tab(S.ui.tab||'pPick')}
-window.__T={get S(){return S},seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est,fileData,readFileObj,applyReplace,applyAdd,snap,cleanSnap,viewHTML,makeICS,openViewer,closeViewer,pk,upk,drawPick,drawPlan,catIx,CATS,LF,dayPick,townOf,dayDate,get MAP(){return MAP}};
+window.__T={get S(){return S},seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est,fileData,readFileObj,applyReplace,applyAdd,snap,cleanSnap,viewHTML,makeICS,openViewer,closeViewer,pk,upk,drawPick,drawPlan,flyTo,get MK(){return MK},catIx,CATS,LF,dayPick,townOf,dayDate,get MAP(){return MAP}};
 boot();
 })();
 </script>
