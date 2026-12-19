@@ -991,16 +991,16 @@ function flyTo(id){const x=byId(id);if(!x||x.lat==null||x.lon==null){toast('こ�
  if(S.ui.mapOff){S.ui.mapOff=false;save();MS='';render();setTimeout(go,80)}else go()}
 const NBK=[['コ','#e11d48','コンビニ'],['P','#2563eb','駐車場']];
 function nbDraw(list){const L=LF();if(!L||!NB)return;NB.clearLayers();list.forEach(o=>{const k=NBK[o.k];NB.addLayer(L.marker([o.lat,o.lon],{icon:L.divIcon({className:'',html:`<div class="nb" style="--c:${k[1]}">${k[0]}</div>`,iconSize:[18,18],iconAnchor:[9,9]}),interactive:false,keyboard:false,zIndexOffset:-2000}))})}
-let NBseq=0;
+let NBseq=0,NBdbg=[];
 async function nearby(x){const key=(+x.lat).toFixed(4)+','+(+x.lon).toFixed(4);const my=++NBseq;
  if(NBC[key]){nbDraw(NBC[key]);nbMsg(NBC[key]);return}
  if(NB)NB.clearLayers();toast('近くのコンビニと駐車場を探しています');
  const q=`[out:json][timeout:20];(nwr["shop"="convenience"](around:700,${x.lat},${x.lon});nwr["amenity"="parking"](around:700,${x.lat},${x.lon}););out center 120;`;
  const eps=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.private.coffee/api/interpreter'];let js=null;
  for(const ep of eps){if(my!==NBseq)return;const ac=typeof AbortController!=='undefined'?new AbortController():null;const tm=ac?setTimeout(()=>ac.abort(),12000):0;
-  try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ac?ac.signal:undefined});if(r.ok){const j=await r.json();if(j&&Array.isArray(j.elements)&&!j.remark){js=j;break}}}catch(e){}finally{if(tm)clearTimeout(tm)}}
+  try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ac?ac.signal:undefined});NBdbg.push(r.status);if(r.ok){const j=await r.json();if(j&&Array.isArray(j.elements)&&!j.remark){js=j;break}NBdbg.push('bad')}}catch(e){NBdbg.push(String(e&&e.name||e).slice(0,20))}finally{if(tm)clearTimeout(tm)}}
  if(my!==NBseq)return;
- if(!js){toast('近くのコンビニと駐車場を調べられませんでした');return}
+ if(!js){toast('近くのコンビニと駐車場を調べられませんでした'+(location.pathname.includes('kakunin')?' '+NBdbg.join(','):''));NBdbg=[];return}NBdbg=[];
  const list=[];(js.elements||[]).forEach(e=>{const t=e.tags||{};const la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);if(la==null||lo==null)return;
   const k=t.shop==='convenience'?0:t.amenity==='parking'?1:-1;if(k<0)return;if(k===1&&(t.access==='private'||t.access==='no'))return;list.push({k,lat:la,lon:lo,d:Math.hypot(la-x.lat,(lo-x.lon)*Math.cos(x.lat*Math.PI/180))})});
  const pick=(k,n)=>list.filter(o=>o.k===k).sort((a,b)=>a.d-b.d).slice(0,n);const near=pick(0,5).concat(pick(1,8));list.length=0;list.push(...near);
