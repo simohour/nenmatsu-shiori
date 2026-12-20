@@ -107,6 +107,12 @@ body.viewing{overflow:hidden}
 .mtools label{display:inline-flex;gap:5px;align-items:center;color:var(--ink);font-weight:700}
 .mtools input[type=checkbox]{width:20px;height:20px}
 .mleg{display:flex;gap:3px 10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:4px 0 0}
+.mleg .lgr{display:flex;gap:5px;align-items:center;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 0}
+.mleg .lgr em{flex:none;font-style:normal;font-size:11px;color:var(--sub);margin-right:2px}
+.mleg button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font:inherit;font-size:12px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.mleg button.on{background:var(--main);color:#fff;border-color:var(--main)}
+.mleg button.on i{box-shadow:0 0 0 1.5px #fff}
+.mleg button b{font-weight:500;opacity:.7;margin-left:4px}
 .mleg i,.pdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:-1px}
 .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .rdot{width:22px;height:22px;display:flex;align-items:center;justify-content:center}.rdot i{width:13px;height:13px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 1px 2px rgba(0,0,0,.5)}
@@ -971,11 +977,18 @@ function mapFold(){const off=!!S.ui.mapOff;$('#map').classList.toggle('hide',off
 function fitTo(pts,sig){if(sig===MS)return;MS=sig;if(NB)NB.clearLayers();try{if(!pts.length)MAP.setView([34.6,134.5],6);else if(pts.length===1)MAP.setView(pts[0],12);else MAP.fitBounds(pts,{paddingTopLeft:[24,44],paddingBottomRight:[24,12],maxZoom:14})}catch(e){}}
 function foldBtn(){return `<button class="btn sm" id="mFold">${S.ui.mapOff?'地図を開く':'地図をたたむ'}</button>`}
 function bindFold(){const b=$('#mFold');if(b)b.onclick=()=>{S.ui.mapOff=!S.ui.mapOff;save();MS='';render();if(!S.ui.mapOff&&MAP)setTimeout(()=>{MAP.invalidateSize();MS='';render()},50)}}
-function drawPick(list){const L=LF();if(!L)return;$('#mapWrap').classList.remove('hide');const off=mapFold();
+const rgOf=x=>x.region||'自分で足した所',gnOf=x=>CATS[catIx(x)][0];
+function legPick(pre){const g=S.ui.g||'all',r=S.ui.r||'all',gc={},rc={};
+ pre.forEach(x=>{if(r==='all'||rgOf(x)===r)gc[gnOf(x)]=(gc[gnOf(x)]||0)+1;if(g==='all'||gnOf(x)===g)rc[rgOf(x)]=(rc[rgOf(x)]||0)+1});
+ const gl=CATS.filter(c=>gc[c[0]]||g===c[0]),rl=[...new Set(regions.concat(pre.map(rgOf)))].filter(x=>rc[x]||r===x);
+ const bt=(k,v,on,n,col)=>`<button data-${k}="${esc(v)}" class="${on?'on':''}" aria-pressed="${on}">${col?`<i style="background:${col}"></i>`:''}${esc(v)}<b>${n||0}</b></button>`;
+ return `<div class="lgr" role="group" aria-label="種類でしぼる"><em>種類</em>${gl.map(c=>bt('g',c[0],g===c[0],gc[c[0]],c[1])).join('')}</div><div class="lgr" role="group" aria-label="地域でしぼる"><em>地域</em>${rl.map(x=>bt('r',x,r===x,rc[x])).join('')}</div>`}
+function drawPick(list,pre){const L=LF();if(!L)return;$('#mapWrap').classList.remove('hide');const off=mapFold();
  const geo=list.map((x,n)=>({x,n:n+1})).filter(o=>o.x.lat!=null&&o.x.lon!=null);
  const used=[...new Set(geo.map(o=>catIx(o.x)))].sort((a,b)=>a-b);
  $('#mtools').innerHTML=`${foldBtn()}<span>一覧と同じ番号のピンです。下の線を上下に動かすと地図の大きさが変わります。${geo.length<list.length?`位置が分からない${list.length-geo.length}か所は出ていません。`:''}</span>`;
- $('#mleg').innerHTML=off?'':used.map(k=>`<span><i style="background:${CATS[k][1]}"></i>${esc(CATS[k][0])}</span>`).join('');
+ const lg=$('#mleg'),sl=[...lg.querySelectorAll('.lgr')].map(d=>d.scrollLeft);lg.innerHTML=legPick(pre||list);lg.querySelectorAll('.lgr').forEach((d,k)=>{d.scrollLeft=sl[k]||0});
+ lg.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.g!=null)S.ui.g=S.ui.g===b.dataset.g?'all':b.dataset.g;else if(b.dataset.r!=null)S.ui.r=S.ui.r===b.dataset.r?'all':b.dataset.r;else return;save();rPick()};
  bindFold();if(off)return;ensureMap();MAP.invalidateSize();ML.clearLayers();MK={};
  geo.forEach(({x,n})=>{const m=L.marker([x.lat,x.lon],{icon:pinIcon(n,catCol(x)),title:x.name,zIndexOffset:-n});
   MK[x.id]=m;m.bindPopup(()=>{const d=dayOf(x.id);return `<b>${n}. ${esc(x.name)}</b> ${wtag(x.id)}<br><span class="meta">${esc(x.cat||x.kind||'')}・${esc(x.region||'自分で足した所')}${d>=0?'・'+esc(dayShort(d)):''}</span><br><button class="btn sm" data-goto="${esc(x.id)}">一覧で見る</button> ${gmBtn(x)}`});ML.addLayer(m)});
@@ -1035,23 +1048,23 @@ function rPick(){
  const w=id=>S.want[id]||{};
  let list=P.concat(S.custom);
  const f=S.ui.f,r=S.ui.r,q=(S.ui.q||'').trim();
- list=list.filter(x=>{const W=w(x.id);if(f==='Y'&&!W.Y)return false;if(f==='M'&&!W.M)return false;if(f==='both'&&!(W.Y&&W.M))return false;if(f==='free'&&!((W.Y||W.M)&&dayOf(x.id)<0))return false;if(r!=='all'&&(x.region||'自分で足した所')!==r)return false;if(q&&!((x.name||'')+(x.cat||'')+(x.hl||'')).includes(q))return false;return true});
+ list=list.filter(x=>{const W=w(x.id);if(f==='Y'&&!W.Y)return false;if(f==='M'&&!W.M)return false;if(f==='both'&&!(W.Y&&W.M))return false;if(f==='free'&&!((W.Y||W.M)&&dayOf(x.id)<0))return false;if(q&&!((x.name||'')+(x.cat||'')+(x.hl||'')).includes(q))return false;return true});
+ const pre=list,g=S.ui.g||'all';list=pre.filter(x=>(r==='all'||rgOf(x)===r)&&(g==='all'||gnOf(x)===g));
  const cY=Object.values(S.want).filter(x=>x.Y).length,cM=Object.values(S.want).filter(x=>x.M).length,cB=Object.values(S.want).filter(x=>x.Y&&x.M).length;
  $('#pPick').innerHTML=`<p class="note">YとMそれぞれの「行きたい」を押して、右の欄で何日目に入れるかを選びます。印：Y ${cY}か所、M ${cM}か所、2人とも ${cB}か所。</p>
  ${adBanner('want')}<div class="qrow"><input type="search" class="search" id="q" placeholder="名前や種類でさがす" value="${esc(q)}"><button class="btn plus" id="addW" aria-label="行きたい所を足す" title="行きたい所を足す">＋</button></div>
  <div class="chips" id="fc">${F.map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
- <div class="chips" id="rc"><button data-r="all" class="${r==='all'?'on':''}">すべての地域</button>${regions.concat(S.custom.length?['自分で足した所']:[]).map(x=>`<button data-r="${esc(x)}" class="${r===x?'on':''}">${esc(x)}</button>`).join('')}</div>
- <p class="meta">${list.length}か所を表示</p>
+ <p class="meta">${list.length}か所を表示${(g!=='all'||r!=='all')?`（${[g,r].filter(v=>v!=='all').map(esc).join('・')}） <button class="btn sm" id="gAll">しぼり込みをやめる</button>`:''}</p>
  ${list.map((x,n)=>{const W=w(x.id);return `<div class="row" id="r-${esc(x.id)}"><h3>${gmUrl(x)?`<a class="pn" href="${esc(gmUrl(x))}" target="_blank" rel="noopener" style="background:${catCol(x)}" aria-label="${esc(x.name)}をGoogleマップで開く">${n+1}</a>`:`<span class="pn" style="background:${catCol(x)}">${n+1}</span>`}${x.lat!=null?`<button class="fly" data-fly="${esc(x.id)}" aria-label="${esc(x.name)}を地図で見る">${esc(x.name)}</button>`:esc(x.name)}${isC(x.id)?'':mk(x.y4)}</h3><div class="meta">${esc(x.cat||x.kind)}・${esc(x.region||'自分で足した所')}</div>${x.hl?`<p class="hl">${esc(x.hl)}</p>`:''}${x.days?`<p class="days">年末年始：${esc(x.days)}</p>`:''}
  <div class="acts"><button class="who y${W.Y?' on':''}" data-w="Y" data-id="${esc(x.id)}" aria-pressed="${!!W.Y}">Y</button><button class="who m${W.M?' on':''}" data-w="M" data-id="${esc(x.id)}" aria-pressed="${!!W.M}">M</button>${daySel(x.id)}${isC(x.id)?`<button class="btn sm" data-edit="${esc(x.id)}">直す</button>`:''}</div></div>`}).join('')||'<p class="note">当てはまる所がありません。</p>'}`;
  $('#addW').onclick=()=>adOpenWant();bindBanner();
  $('#q').oninput=e=>{S.ui.q=e.target.value;save();clearTimeout(rPick.t);rPick.t=setTimeout(()=>{const p=e.target.selectionStart;rPick();const q2=$('#q');q2.focus();q2.setSelectionRange(p,p)},250)};
  $('#fc').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ui.f=b.dataset.f;save();rPick()};
- $('#rc').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ui.r=b.dataset.r;save();rPick()};
+ if($('#gAll'))$('#gAll').onclick=()=>{S.ui.g='all';S.ui.r='all';save();rPick()};
  $('#pPick').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>adOpenEdit(b.dataset.edit));
  $('#pPick').querySelectorAll('.who').forEach(b=>b.onclick=()=>{const id=b.dataset.id,k=b.dataset.w;const W=S.want[id]||(S.want[id]={Y:false,M:false});W[k]=!W[k];save();b.classList.toggle('on',W[k]);b.setAttribute('aria-pressed',W[k])});
  $('#pPick').querySelectorAll('select[data-day]').forEach(s=>s.onchange=()=>{moveTo(s.dataset.day,Number(s.value));toast(s.value<0?'日程から外しました':dayDate(Number(s.value))+'に入れました')});
- try{drawPick(list)}catch(e){}
+ try{drawPick(list,pre)}catch(e){}
 }
 function moveTo(id,d){nDays();S.order=S.order.map(o=>o.filter(x=>x!==id));if(d>=0){const o=S.order[d];const k=o.findIndex(x=>isC(x)&&byId(x).kind==='宿');if(k>=0)o.splice(k,0,id);else o.push(id)}save()}
 function gmap(i){const c=calc(i);const pts=[c.st,...c.rows.map(r=>r.x)].filter(x=>x&&x.lat!=null);if(c.home)pts.push(S.cfg.home);if(pts.length<2)return null;const f=x=>`${x.lat},${x.lon}`;const o=pts[0],d=pts[pts.length-1],w=pts.slice(1,-1).slice(0,9);
@@ -1273,7 +1286,7 @@ function adCommit(){const a=AD();const f=a.f;const err=$('#adErr');const name=(f
   S.want[id]={Y:!!f.Y,M:!!f.M};const I=inf(id);I.stay=f.stay===''||f.stay==null?null:Math.max(0,Number(f.stay)||0);
   const dd=Number(f.day);if(dd!==dayOf(id)){if(kind==='宿'&&dd>=0){nDays();S.order=S.order.map(o=>o.filter(x=>x!==id));S.order[dd].push(id);save()}else moveTo(id,dd)}
   const msg=a.mode==='edit'?'直しました':`「${rec.name}」を足しました`+(dd>=0?`（${dayDate(dd)}）`:'');adClear();save();d.close();toast(msg);
-  if(a.mode==='want'){S.ui.f='all';S.ui.q='';S.ui.r='all'}render();setTimeout(()=>{const r=document.getElementById('r-'+id);if(r&&S.ui.tab==='pPick'){r.scrollIntoView({block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1800)}},80);return}
+  if(a.mode==='want'){S.ui.f='all';S.ui.q='';S.ui.r='all';S.ui.g='all'}render();setTimeout(()=>{const r=document.getElementById('r-'+id);if(r&&S.ui.tab==='pPick'){r.scrollIntoView({block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1800)}},80);return}
  // 宿
  const old=byId(a.id);const o=S.order[a.day]||[];const k=o.indexOf(a.id);
  const setInfo=id=>{const I=inf(id);I.fix=/^\d\d:\d\d$/.test(f.fix||'')?f.fix:'';I.park=['あり','なし','未確認'].includes(f.park)?f.park:'未確認';I.memo=S2(f.memo).slice(0,200)};
