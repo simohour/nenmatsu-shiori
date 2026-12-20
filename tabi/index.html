@@ -795,7 +795,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <body>
 <header>
 <h1>旅程を組む</h1>
-<p id="ver" style="font-size:12px;opacity:.85;margin:2px 0 4px">版：12/20 13:04 更新</p>
+<p id="ver" style="font-size:12px;opacity:.85;margin:2px 0 4px">版：12/20 13:14 更新</p>
 <p>行きたい所を選んで日に入れ、道順と時刻を組み立てます。<a href="../erabu/">選ぶページ</a>・<a href="../">しおり</a></p>
 </header>
 <div id="mapWrap" class="hide"><div id="map" role="region" aria-label="地図"></div><div class="mtools" id="mtools"></div><div class="mleg" id="mleg"></div><div id="mSplit" role="separator" aria-orientation="horizontal" aria-label="地図の大きさを変える（上下に動かす）" tabindex="0" title="上下に動かすと地図の大きさが変わります"><i></i></div></div>
@@ -1317,6 +1317,7 @@ function rSet(){
  <label>1日の時間</label><span><input type="number" id="aL" min="3" max="16" value="${S.cfg.limit}"> 時間（運転と滞在の合計）</span>
  <label>回る向き</label><select id="aD"><option value="north"${S.cfg.dir==='north'?' selected':''}>北陸から先に回る</option><option value="west"${S.cfg.dir==='west'?' selected':''}>逆回り</option></select></div>
  <div class="flex" style="margin-top:8px"><button class="btn pri" id="aGo">おまかせで分ける</button></div><p class="note" id="aMsg"></p></div>
+ <div class="box"><h2>用意された旅程</h2><p class="note">頼んで作ってもらった旅程が、ここに並びます。「日程に足す」を押すと、今の旅程は残したまま、時刻とメモつきで足します。</p><div id="plList"><p class="note">読み込んでいます…</p></div></div>
  <div class="box"><h2>共有・書き出し</h2>
  <div class="flex"><button class="btn pri" id="shV">見るだけの旅程表</button><button class="btn" id="fS">ファイルに保存</button><button class="btn" id="fL">ファイルから読み込む</button></div>
  <div class="flex" style="margin-top:8px"><button class="btn" id="shL">共有リンクを作る</button><button class="btn" id="shT">文章で書き出す</button></div>
@@ -1338,7 +1339,32 @@ function rSet(){
  $('#fL').onclick=()=>$('#fIn').click();
  $('#fIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;if(f.size>2e6){toast('ファイルが大きすぎます');return}let r;try{r=readFileObj(await readTxt(f))}catch(x){toast('このファイルは読み込めません（旅程のファイルではないようです）');return}fileLoadDlg(r)};
  $('#clr').onclick=e=>{const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='もう一度押すと全部消えます';setTimeout(()=>{b.dataset.ok='';b.textContent='全部消す'},4000);return}const ui=S.ui;S=S0();S.ui={...S.ui,tab:'pSet'};save();rSet();toast('全部消しました')};
+ plLoad();
 }
+// 用意された旅程（plan/ フォルダのファイル。一覧は plan/index.json）
+let PLS=null;
+async function plFetch(u){const r=await fetch(u+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(String(r.status));return r}
+async function plLoad(){if(!$('#plList'))return;
+ try{if(!PLS){const a=await(await plFetch('plan/index.json')).json();PLS=(Array.isArray(a)?a:[]).filter(p=>p&&/^[\w.-]+\.json$/.test(p.file||'')).slice(0,30)}}
+ catch(e){const x=$('#plList');if(x)x.innerHTML='<p class="note">一覧を読み込めませんでした。電波のあるところで、ページを開き直してください。</p>';return}
+ const x=$('#plList');if(!x)return;
+ x.innerHTML=PLS.length?PLS.map((p,k)=>`<div class="row"><h3>${esc(p.title||p.file)}</h3>${p.note?`<p class="hl">${esc(p.note)}</p>`:''}<div class="acts"><button class="btn pri" data-pl="${k}">日程に足す</button>${p.made?`<span class="meta">${esc(p.made)} 作成</span>`:''}</div></div>`).join(''):'<p class="note">まだありません。</p>';
+ x.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>plOpen(PLS[Number(b.dataset.pl)],b))}
+// ファイルの初日とこのスマホの初日が違うときは、同じ日付の欄に入るように日をずらす
+function plShift(t){const a=S.cfg.start,b=t.cfg.start;if(!a||!b||a===b)return 0;const off=Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);if(!off)return 0;
+ const first=t.order.findIndex(d=>d.length),last=t.order.reduce((m,d,i)=>d.length?i:m,-1);if(first<0)return 0;if(first+off<0||last+off>19)return null;
+ const n=last+off+1,o=[],dp=[];t.order.forEach((d,i)=>{if(d.length)o[i+off]=d});t.dep.forEach((v,i)=>{if(v&&i+off>=0)dp[i+off]=v});
+ t.order=Array.from({length:n},(_,i)=>o[i]||[]);t.dep=Array.from({length:n},(_,i)=>dp[i]||'');t.cfg.n=n;t.cfg.start=a;return off}
+async function plOpen(p,btn){let r;btn.disabled=true;try{r=readFileObj(await(await plFetch('plan/'+p.file)).text())}catch(e){btn.disabled=false;toast('この旅程を読み込めませんでした');return}btn.disabled=false;
+ const t=r.data,sh=plShift(t),days=[];t.order.forEach((d,i)=>{if(d.length)days.push(i)});
+ const cnt=days.reduce((a,i)=>a+t.order[i].length,0),dup=days.reduce((a,i)=>a+t.order[i].filter(id=>dayOf(id)>=0).length,0);
+ const lab=i=>{const st=S.cfg.start||t.cfg.start;if(!st)return `${i+1}日目`;const d=new Date(st+'T00:00:00');d.setDate(d.getDate()+i);return `${d.getMonth()+1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`};
+ const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">${esc(p.title||'用意された旅程')}</h2><p class="note">${esc(days.map(lab).join('・'))}の欄に、${cnt}か所を時刻とメモつきで足します。今の旅程はそのまま残ります。${dup?`<br>このうち${dup}か所はもう日程に入っているので、今の日のまま動かしません。`:''}${sh===null?'<br>初日の日付が合わないので、ずれた日に入るかもしれません。足したあとで日を確かめてください。':''}</p><div class="flex" style="margin-top:8px"><button class="btn pri" id="plY">足す</button><button class="btn" id="plN">やめる</button></div>`;
+ const d=$('#dlg');d.showModal();$('#plN').onclick=()=>d.close();
+ $('#plY').onclick=()=>{const n=applyAdd(t);
+  // その日にもう入っていた場所も、用意された順に並べ直す（ほかの場所は前に、宿は最後に残す）
+  days.forEach(i=>{const o=S.order[i];if(!o)return;const pl=t.order[i].filter(id=>o.includes(id));if(pl.length<2)return;const set=new Set(pl),rest=o.filter(id=>!set.has(id)),inn=rest.filter(id=>isC(id)&&byId(id).kind==='宿');S.order[i]=[...rest.filter(id=>!inn.includes(id)),...pl,...inn]});
+  d.close();if(days.length)S.ui.day=days[0];save();tab('pPlan');toast(n?`${n}か所を日程に足しました`:'足す場所はありませんでした（もう入っています）')}}
 function textOut(){const L=['旅程'];for(let i=0;i<S.cfg.n;i++){const c=calc(i);if(!c.used)continue;L.push('',`■ ${dayLabel(i)}　${m2t(c.dep)}発 ${c.st.name}`);c.rows.forEach((r,k)=>{const I=S.info[r.id]||{};L.push(`${k+1}. ${m2t(r.arr)}着〜${m2t(r.out)}発　${r.x?r.x.name:''}（移動${r.mv!=null?dur(r.mv):'？'}・滞在${dur(r.s)}・駐車場${I.park||'未確認'}）${I.fix?`　${I.fix}に着きたい`:''}${r.late?`　${r.late}分遅れ`:''}${I.memo?'　'+I.memo:''}`)});if(c.home)L.push(`${m2t(c.home.arr)} ${S.cfg.home.name||'出発地'}に帰着`);L.push(`終わり ${m2t(c.end)}・運転 ${dur(c.drive)}`)}return L.join('\n')}
 function copy(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});}
 let tt;function toast(m){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#16252b;color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;z-index:30;transition:opacity .3s';document.body.appendChild(e)}e.textContent=m;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,1800)}
