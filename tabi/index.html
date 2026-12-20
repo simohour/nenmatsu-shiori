@@ -24,6 +24,13 @@ input[type=search],input[type=text],input[type=number],input[type=time],input[ty
 input[type=number]{width:72px}
 input[type=time]{width:110px}
 .search{width:100%;margin:2px 0 6px}
+.qrow{display:flex;gap:6px;align-items:center}.qrow .search{flex:1}
+.btn.plus{padding:2px 10px;font-size:18px;line-height:1.4;margin:2px 0 6px}
+.adq input{flex:1;min-width:0;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px}
+.adres{list-style:none;padding:0;margin:6px 0;max-height:46vh;overflow:auto}.adres li{margin:0 0 6px}.adres button{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}.adres .mini{display:block;color:var(--sub)}
+.adch{display:grid;gap:8px}.adch .btn{text-align:left;font-weight:400}
+.ck{display:inline-flex;gap:4px;align-items:center;margin-right:10px}
+.adb .btn{margin-left:4px}
 .row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
 .row h3{margin:0;font-size:16px}
 .meta{font-size:12px;color:var(--sub)}
@@ -846,7 +853,7 @@ function num(v,d){v=Number(v);return isFinite(v)?v:d}
 function clean(t){
  const s=S0();
  if(t.want&&typeof t.want==='object')for(const k in t.want){const w=t.want[k];if(w&&typeof w==='object')s.want[k]={Y:!!w.Y,M:!!w.M}}
- if(Array.isArray(t.custom))s.custom=t.custom.filter(c=>c&&typeof c.id==='string'&&/^c\d+$/.test(c.id)).slice(0,200).map(c=>({id:c.id,name:String(c.name||'立ち寄り').slice(0,60),kind:KINDS.includes(c.kind)?c.kind:'その他',lat:isFinite(c.lat)&&c.lat!==null?Number(c.lat):null,lon:isFinite(c.lon)&&c.lon!==null?Number(c.lon):null}));
+ if(Array.isArray(t.custom))s.custom=t.custom.filter(c=>c&&typeof c.id==='string'&&/^c\d+$/.test(c.id)).slice(0,200).map(c=>({id:c.id,name:String(c.name||'立ち寄り').slice(0,60),kind:KINDS.includes(c.kind)?c.kind:'その他',lat:isFinite(c.lat)&&c.lat!==null?Number(c.lat):null,lon:isFinite(c.lon)&&c.lon!==null?Number(c.lon):null,...(['cat','cg','region','addr','hl','days'].reduce((o,k)=>{if(c[k])o[k]=String(c[k]).slice(0,120);return o},{}))}));
  const ok=new Set([...P.map(p=>p.id),...s.custom.map(c=>c.id)]);
  if(Array.isArray(t.order))s.order=t.order.slice(0,30).map(d=>Array.isArray(d)?d.filter(x=>typeof x==='string'&&ok.has(x)):[]);
  const seen=new Set();s.order=s.order.map(d=>d.filter(x=>!seen.has(x)&&seen.add(x)));
@@ -881,7 +888,7 @@ const rtKey=(a,b)=>`${a.lat.toFixed(4)},${a.lon.toFixed(4)}>${b.lat.toFixed(4)},
 function road(a,b){if(a&&b&&a.lat!=null&&b.lat!=null&&a.lon!=null&&b.lon!=null){const r=S.rt[rtKey(a,b)];if(r)return {min:r.m,km:r.k,src:'道路'}}const e=est(a,b);return e?{...e,src:'目安'}:null}
 function prevId(i,k){return k>0?S.order[i][k-1]:((startPt(i)||{}).id||'home')}
 function stampMv(){nDays();for(let i=0;i<S.order.length;i++)S.order[i].forEach((id,k)=>{const I=S.info[id];if(I&&I.mv!=null&&I.mvFrom===undefined)I.mvFrom=prevId(i,k)})}
-function defStay(x){if(!x)return 45;if(isC(x.id))return({宿:0,実家:120,食事:60,ライブ:120,その他:30})[x.kind]??30;const c=x.cat||'';
+function defStay(x){if(!x)return 45;if(isC(x.id)&&!(x.cg&&x.kind!=='宿'))return({宿:0,実家:120,食事:60,ライブ:120,その他:30})[x.kind]??30;const c=(x.cat||'')+(isC(x.id)?(x.cg||''):'');
  if(/美術|博物|記念館|ミウゼアム|資料館/.test(c))return 90;if(/うどん/.test(c))return 30;if(/市場|屋台|海の幸|カツオ|食|飲/.test(c))return 60;if(/温泉|銭湯/.test(c))return 60;if(/レコード|喫茶|バー|音楽|ライブ/.test(c))return 60;if(/景色|展望|岬|浜|駅|橋|海/.test(c))return 30;if(/寺|神社|社/.test(c))return 45;return 45}
 function inf(id){return S.info[id]||(S.info[id]={stay:null,buf:null,mv:null,park:'未確認',fix:'',memo:''})}
 const stay=id=>{const i=S.info[id];return i&&i.stay!=null?i.stay:defStay(byId(id))};
@@ -939,7 +946,7 @@ function ub64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const b=atob(s);const u
 async function unpack(h){const k=h[0],u=ub64(h.slice(1));let txt;if(k==='z'){const ds=new DecompressionStream('deflate-raw');const w=ds.writable.getWriter();w.write(u);w.close();txt=await new Response(ds.readable).text()}else txt=new TextDecoder().decode(u);return clean(JSON.parse(txt))}
 // 地図
 const CATS=[['音楽','#7c3aed',/音楽|レコード|ライブ|クラブ/],['温泉・銭湯','#0891b2',/温泉|銭湯/],['寺社・行事','#b91c1c',/寺|神社|年越し行事/],['美術館・博物館','#db2777',/美術|博物|恐竜|記念館|水族館|アート/],['景色','#15803d',/景色|展望|庭園|公園|スキー|名所/],['乗り物','#1d4ed8',/フェリー|渡し|乗り物/],['食べる','#ea580c',/市場|屋台|食|うどん|かき|海の幸|甘味|喫茶|飲食|道の駅/],['建物・まち','#92400e',/建物|まち|城|産業|本屋|芝居/],['宿・その他','#64748b',/./]];
-function catIx(x){const s=x?(isC(x.id)?x.kind:x.cat)||'':'';for(let k=0;k<CATS.length-1;k++)if(CATS[k][2].test(s))return k;return CATS.length-1}
+function catIx(x){if(x&&isC(x.id)&&x.cg){const j=CATS.findIndex(c=>c[0]===x.cg);if(j>=0)return j}const s=x?(isC(x.id)?x.kind:x.cat)||'':'';for(let k=0;k<CATS.length-1;k++)if(CATS[k][2].test(s))return k;return CATS.length-1}
 const catCol=x=>CATS[catIx(x)][1];
 let JAPAN=[];try{JAPAN=JSON.parse(document.getElementById('jp').textContent)}catch(e){}
 let MAP=null,ML=null,NB=null,MS='',JP=null,tErr=0,MK={};const NBC={};
@@ -1031,15 +1038,17 @@ function rPick(){
  list=list.filter(x=>{const W=w(x.id);if(f==='Y'&&!W.Y)return false;if(f==='M'&&!W.M)return false;if(f==='both'&&!(W.Y&&W.M))return false;if(f==='free'&&!((W.Y||W.M)&&dayOf(x.id)<0))return false;if(r!=='all'&&(x.region||'自分で足した所')!==r)return false;if(q&&!((x.name||'')+(x.cat||'')+(x.hl||'')).includes(q))return false;return true});
  const cY=Object.values(S.want).filter(x=>x.Y).length,cM=Object.values(S.want).filter(x=>x.M).length,cB=Object.values(S.want).filter(x=>x.Y&&x.M).length;
  $('#pPick').innerHTML=`<p class="note">YとMそれぞれの「行きたい」を押して、右の欄で何日目に入れるかを選びます。印：Y ${cY}か所、M ${cM}か所、2人とも ${cB}か所。</p>
- <input type="search" class="search" id="q" placeholder="名前や種類でさがす" value="${esc(q)}">
+ ${adBanner('want')}<div class="qrow"><input type="search" class="search" id="q" placeholder="名前や種類でさがす" value="${esc(q)}"><button class="btn plus" id="addW" aria-label="行きたい所を足す" title="行きたい所を足す">＋</button></div>
  <div class="chips" id="fc">${F.map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
  <div class="chips" id="rc"><button data-r="all" class="${r==='all'?'on':''}">すべての地域</button>${regions.concat(S.custom.length?['自分で足した所']:[]).map(x=>`<button data-r="${esc(x)}" class="${r===x?'on':''}">${esc(x)}</button>`).join('')}</div>
  <p class="meta">${list.length}か所を表示</p>
  ${list.map((x,n)=>{const W=w(x.id);return `<div class="row" id="r-${esc(x.id)}"><h3>${gmUrl(x)?`<a class="pn" href="${esc(gmUrl(x))}" target="_blank" rel="noopener" style="background:${catCol(x)}" aria-label="${esc(x.name)}をGoogleマップで開く">${n+1}</a>`:`<span class="pn" style="background:${catCol(x)}">${n+1}</span>`}${x.lat!=null?`<button class="fly" data-fly="${esc(x.id)}" aria-label="${esc(x.name)}を地図で見る">${esc(x.name)}</button>`:esc(x.name)}${isC(x.id)?'':mk(x.y4)}</h3><div class="meta">${esc(x.cat||x.kind)}・${esc(x.region||'自分で足した所')}</div>${x.hl?`<p class="hl">${esc(x.hl)}</p>`:''}${x.days?`<p class="days">年末年始：${esc(x.days)}</p>`:''}
- <div class="acts"><button class="who y${W.Y?' on':''}" data-w="Y" data-id="${esc(x.id)}" aria-pressed="${!!W.Y}">Y</button><button class="who m${W.M?' on':''}" data-w="M" data-id="${esc(x.id)}" aria-pressed="${!!W.M}">M</button>${daySel(x.id)}</div></div>`}).join('')||'<p class="note">当てはまる所がありません。</p>'}`;
+ <div class="acts"><button class="who y${W.Y?' on':''}" data-w="Y" data-id="${esc(x.id)}" aria-pressed="${!!W.Y}">Y</button><button class="who m${W.M?' on':''}" data-w="M" data-id="${esc(x.id)}" aria-pressed="${!!W.M}">M</button>${daySel(x.id)}${isC(x.id)?`<button class="btn sm" data-edit="${esc(x.id)}">直す</button>`:''}</div></div>`}).join('')||'<p class="note">当てはまる所がありません。</p>'}`;
+ $('#addW').onclick=()=>adOpenWant();bindBanner();
  $('#q').oninput=e=>{S.ui.q=e.target.value;save();clearTimeout(rPick.t);rPick.t=setTimeout(()=>{const p=e.target.selectionStart;rPick();const q2=$('#q');q2.focus();q2.setSelectionRange(p,p)},250)};
  $('#fc').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ui.f=b.dataset.f;save();rPick()};
  $('#rc').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ui.r=b.dataset.r;save();rPick()};
+ $('#pPick').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>adOpenEdit(b.dataset.edit));
  $('#pPick').querySelectorAll('.who').forEach(b=>b.onclick=()=>{const id=b.dataset.id,k=b.dataset.w;const W=S.want[id]||(S.want[id]={Y:false,M:false});W[k]=!W[k];save();b.classList.toggle('on',W[k]);b.setAttribute('aria-pressed',W[k])});
  $('#pPick').querySelectorAll('select[data-day]').forEach(s=>s.onchange=()=>{moveTo(s.dataset.day,Number(s.value));toast(s.value<0?'日程から外しました':dayDate(Number(s.value))+'に入れました')});
  try{drawPick(list)}catch(e){}
@@ -1075,7 +1084,7 @@ function rPlan(){
   <label>駐車場</label><span><select data-k="park" data-id="${esc(r.id)}">${['未確認','あり','なし'].map(v=>`<option${(I.park||'未確認')===v?' selected':''}>${v}</option>`).join('')}</select></span>
   <label>メモ</label><span><input type="text" data-k="memo" data-id="${esc(r.id)}" value="${esc(I.memo||'')}" placeholder="予約名など"></span>
   </div></details>
-  <div class="acts"><button class="btn sm" data-up="${k}" ${k===0?'disabled':''} aria-label="前へ">↑ 前へ</button><button class="btn sm" data-dn="${k}" ${k===c.rows.length-1?'disabled':''} aria-label="後へ">↓ 後へ</button>${daySel(r.id)}<button class="btn sm del" data-rm="${esc(r.id)}">外す</button></div>
+  <div class="acts"><button class="btn sm" data-up="${k}" ${k===0?'disabled':''} aria-label="前へ">↑ 前へ</button><button class="btn sm" data-dn="${k}" ${k===c.rows.length-1?'disabled':''} aria-label="後へ">↓ 後へ</button>${daySel(r.id)}${isInn(x)?`<button class="btn sm" data-inn="${esc(r.id)}">宿を直す</button>`:''}<button class="btn sm del" data-rm="${esc(r.id)}">外す</button></div>
   <div class="meta">駐車場：${esc(I.park||'未確認')}${I.memo?'・'+esc(I.memo):''}</div></div>`}).join('');
  // 近くの未割り当て
  const last=c.rows.length?c.rows[c.rows.length-1].x:c.st;
@@ -1087,7 +1096,7 @@ function rPlan(){
  <div class="flex"><label>出発時刻 <input type="time" id="dep" value="${esc(S.dep[i]||'09:00')}"></label></div>
  <div class="flex" style="margin-top:8px"><button class="btn pri" id="seiri">整理（移動時間を調べ直す）</button><button class="btn" id="opt" ${c.rows.length<2?'disabled':''}>道順を最適化</button><button class="btn" id="addC">立ち寄り・宿を足す</button>${gm?`<a class="btn" href="${esc(gm)}" target="_blank" rel="noopener">Googleマップで道順</a>`:''}</div>
  <p class="note">「整理」を押すと、全部の日の移動時間を道路の道のりで調べ直して、時刻を組み直します。手で入れた移動・滞在・着きたい時刻・出発時刻はそのまま使います。渋滞は入らないので1割増しにしています。フェリーや歩く時間は手で入れてください。各区間の「地図で確認」で、その時刻のGoogleマップが開きます。</p>
- ${msg}
+ ${adBanner('inn')}${msg}
  <div class="tl"><div class="pt end"><span class="tm">${m2t(c.dep)}発</span> <span class="nm">${esc(c.st.name)}</span>${i>0?' <span class="meta">（前の日の最後）</span>':''}</div>
  ${rows||'<p class="note">まだ何も入っていません。「行きたい所」の画面か、下の候補から足してください。</p>'}
  ${c.home?`<div class="leg">移動 <b>${dur(c.home.e.min)}</b>（約${c.home.e.km}km・${c.home.e.src==='道路'?'道路で計算':'目安'}）${(()=>{const g=gleg(c.home.prev,S.cfg.home,i,c.home.legDep);return g?` <a class="glink" href="${esc(g)}" target="_blank" rel="noopener">地図で確認</a>`:''})()}</div><div class="pt end"><span class="tm">${m2t(c.home.arr)}着</span> <span class="nm">${esc(S.cfg.home.name||'出発地')}に帰る</span></div>`:''}
@@ -1104,6 +1113,7 @@ function rPlan(){
  const un=$('#useNeed');if(un)un.onclick=()=>{S.dep[i]=m2t(c.need.t).replace('翌','').padStart(5,'0');save();rPlan()};
  P2.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const k=Number(b.dataset.up);const o=S.order[i];[o[k-1],o[k]]=[o[k],o[k-1]];save();rPlan()});
  P2.querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{const k=Number(b.dataset.dn);const o=S.order[i];[o[k+1],o[k]]=[o[k],o[k+1]];save();rPlan()});
+ P2.querySelectorAll('[data-inn]').forEach(b=>b.onclick=()=>adOpenInn(b.dataset.inn,i));bindBanner();
  P2.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{moveTo(b.dataset.rm,-1);rPlan()});
  P2.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{moveTo(b.dataset.add,i);rPlan()});
  P2.querySelectorAll('select[data-day]').forEach(s=>s.onchange=()=>{moveTo(s.dataset.day,Number(s.value));toast(Number(s.value)<0?'日程から外しました':dayDate(Number(s.value))+'に移しました');rPlan()});
@@ -1161,10 +1171,124 @@ function addCustom(i){
   const id='c'+Date.now();S.custom.push({id,name:name.slice(0,60),kind,lat,lon});const o=S.order[i];if(kind==='宿')o.push(id);else{const k=o.findIndex(x=>isC(x)&&byId(x).kind==='宿');if(k>=0)o.splice(k,0,id);else o.push(id)}
   inf(id);save();d.close();rPlan()};
 }
+// ---- 場所をさがして足す・宿を直す ----
+const OSMT={cafe:['カフェ・喫茶','食べる'],restaurant:['飲食店','食べる'],fast_food:['軽食','食べる'],food_court:['フードコート','食べる'],bar:['バー','食べる'],pub:['飲み屋','食べる'],ice_cream:['甘味','食べる'],marketplace:['市場','食べる'],bakery:['パン屋','食べる'],confectionery:['菓子','食べる'],nightclub:['クラブ','音楽'],music_venue:['ライブハウス','音楽'],music:['レコード・音楽の店','音楽'],museum:['博物館','美術館・博物館'],gallery:['ギャラリー','美術館・博物館'],arts_centre:['アートの施設','美術館・博物館'],artwork:['アート','美術館・博物館'],aquarium:['水族館','美術館・博物館'],zoo:['動物園','美術館・博物館'],place_of_worship:['寺社','寺社・行事'],shrine:['神社','寺社・行事'],temple:['寺','寺社・行事'],public_bath:['銭湯・温泉','温泉・銭湯'],hot_spring:['温泉','温泉・銭湯'],spa:['温泉','温泉・銭湯'],onsen:['温泉','温泉・銭湯'],sauna:['サウナ','温泉・銭湯'],viewpoint:['展望所','景色'],park:['公園','景色'],garden:['庭園','景色'],beach:['浜','景色'],peak:['山','景色'],cape:['岬','景色'],waterfall:['滝','景色'],station:['駅','乗り物'],ferry_terminal:['フェリー乗り場','乗り物'],hotel:['ホテル','宿・その他'],guest_house:['ゲストハウス','宿・その他'],hostel:['ホステル','宿・その他'],motel:['モーテル','宿・その他'],apartment:['宿','宿・その他'],chalet:['宿','宿・その他'],castle:['城','建物・まち'],attraction:['見どころ','建物・まち'],books:['本屋','建物・まち'],second_hand:['古道具','建物・まち'],antiques:['古道具','建物・まち'],theatre:['劇場','建物・まち'],cinema:['映画館','建物・まち'],monument:['記念碑','建物・まち'],memorial:['記念碑','建物・まち'],parking:['駐車場','宿・その他'],convenience:['コンビニ','食べる']};
+const OSMK={shop:['店','建物・まち'],tourism:['観光','建物・まち'],historic:['史跡','建物・まち'],amenity:['施設','宿・その他'],natural:['自然','景色'],leisure:['公園など','景色'],railway:['鉄道','乗り物'],place:['地名','建物・まち'],building:['建物','建物・まち'],highway:['道','宿・その他']};
+function osmType(k,v){return OSMT[v]||OSMK[k]||['場所','宿・その他']}
+const CGN=CATS.map(c=>c[0]);
+const uniq=a=>a.filter((x,i)=>x&&a.indexOf(x)===i);
+function fromPhoton(f){const p=f&&f.properties||{};const g=f&&f.geometry&&f.geometry.coordinates;if(!g||!isFinite(g[0])||!isFinite(g[1]))return null;const name=p.name||[p.street,p.housenumber].filter(Boolean).join(' ');if(!name)return null;const t=osmType(p.osm_key,p.osm_value);
+ return {name:String(name).slice(0,60),lat:+Number(g[1]).toFixed(6),lon:+Number(g[0]).toFixed(6),type:t[0],cg:t[1],addr:uniq([p.state,p.county,p.city,p.district,p.locality,p.street,p.housenumber]).join(' ').slice(0,120)}}
+function fromNomi(o){if(!o||!isFinite(o.lat)||!isFinite(o.lon))return null;const a=o.address||{};const name=o.name||String(o.display_name||'').split(',')[0];if(!name)return null;const t=osmType(o.category,o.type);
+ return {name:String(name).slice(0,60),lat:+Number(o.lat).toFixed(6),lon:+Number(o.lon).toFixed(6),type:t[0],cg:t[1],addr:uniq([a.province||a.state,a.county,a.city||a.town||a.village,a.city_district,a.suburb,a.quarter,a.neighbourhood,a.road,a.house_number]).join(' ').slice(0,120)}}
+async function geoSearch(q,bias,more){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),15000);
+ try{if(!more){const u='https://photon.komoot.io/api/?limit=8&bbox=122,24,154,46&q='+encodeURIComponent(q)+(bias&&bias.lat!=null?`&lat=${Number(bias.lat).toFixed(3)}&lon=${Number(bias.lon).toFixed(3)}`:'');
+  const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error('http');const j=await r.json();return (j.features||[]).map(fromPhoton).filter(Boolean)}
+  const u='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=jp&accept-language=ja&q='+encodeURIComponent(q);
+  const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw new Error('http');const j=await r.json();return (Array.isArray(j)?j:[]).map(fromNomi).filter(Boolean)}
+ finally{clearTimeout(tm)}}
+function guessRegion(lat,lon){if(lat==null)return '';let b='',bd=1e9;P.forEach(p=>{const d=km({lat,lon},p);if(d!=null&&d<bd){bd=d;b=p.region}});return bd<80?b:''}
+const isInn=x=>!!x&&((isC(x.id)&&x.kind==='宿')||(!isC(x.id)&&/宿|ホテル|旅館/.test(x.cat||'')));
+function ll(s){const m=String(s||'').match(/(-?\d+(?:\.\d+)?)\s*[,，、 ]\s*(-?\d+(?:\.\d+)?)/);return m?{lat:Number(m[1]),lon:Number(m[2])}:null}
+let ADM=null,adT=0,adSeq=0;
+const AD=()=>S.ui.ad;
+function formFrom(r,base){const b=base||{};return {name:r?r.name:(b.name||''),cg:(r&&r.cg)||b.cg||'宿・その他',cat:(r&&r.type)||b.cat||'',region:(r?guessRegion(r.lat,r.lon):b.region)||'',addr:r?r.addr:(b.addr||''),ll:r?`${r.lat}, ${r.lon}`:(b.ll||''),hl:b.hl||'',days:b.days||'',Y:b.Y??true,M:b.M??false,day:b.day??-1,stay:b.stay??'',fix:b.fix||'',park:b.park||'未確認',memo:b.memo||''}}
+function adStart(o){S.ui.ad={step:'search',q:'',res:[],pick:null,f:null,msg:'',...o};save();adShow()}
+function adOpenWant(){const a=AD();if(a&&a.mode==='want'){adShow();return}adStart({mode:'want'})}
+function adOpenEdit(id){const x=byId(id);if(!x)return;const a=AD();if(a&&a.mode==='edit'&&a.id===id){adShow();return}const W=S.want[id]||{};const I=S.info[id]||{};
+ S.ui.ad={mode:'edit',id,step:'form',q:'',res:[],pick:null,msg:'',f:{name:x.name,cg:x.cg||CGN[catIx(x)],cat:x.cat||'',region:x.region||'',addr:x.addr||'',ll:x.lat!=null?`${x.lat}, ${x.lon}`:'',hl:x.hl||'',days:x.days||'',Y:!!W.Y,M:!!W.M,day:dayOf(id),stay:I.stay??''}};save();adShow()}
+function adOpenInn(id,day){const a=AD();if(a&&a.mode==='inn'&&a.id===id&&a.day===day){adShow();return}S.ui.ad={mode:'inn',id,day,how:'',step:'choose',q:'',res:[],pick:null,f:null,msg:''};save();adShow()}
+function adClear(){S.ui.ad=null;save();if(ADM){try{ADM.remove()}catch(e){}ADM=null}}
+function adTitle(a){return a.mode==='want'?'行きたい所を足す':a.mode==='edit'?'足した所を直す':a.how==='replace'?'宿を置き換える':a.how==='over'?'宿の情報を直す':'宿を直す'}
+function adShow(){const a=AD();if(!a)return;const d=$('#dlg');const b=$('#dlgBody');if(ADM){try{ADM.remove()}catch(e){}ADM=null}
+ const H=`<h2 style="margin:0 0 4px;font-size:17px">${esc(adTitle(a))}</h2><p class="mini note" style="margin:0 0 8px">書いている途中も自動で保存されます。閉じても、もう一度開くと続きから始まります。</p>`;
+ const inn=a.mode==='inn'?byId(a.id):null;
+ if(a.step==='choose'){b.innerHTML=`${H}<p class="note">${esc(dayDate(a.day))}の宿：<b>${esc(inn?inn.name:'')}</b></p>
+  <div class="adch"><button class="btn" data-how="replace"><b>置き換える</b><br><span class="mini">別の宿にする。今の宿は日程から外れて、候補には残ります。</span></button>
+  <button class="btn" data-how="over"><b>上書きする</b><br><span class="mini">この宿の名前・場所・チェックイン時刻などを直す。</span></button></div>
+  <div class="flex" style="margin-top:10px"><button class="btn" id="adX">やめる</button></div>`;
+  b.querySelectorAll('[data-how]').forEach(x=>x.onclick=()=>{a.how=x.dataset.how;a.step='search';if(a.how==='over'){const I=S.info[a.id]||{};a.base={name:inn.name,cg:'宿・その他',cat:inn.cat&&!isC(inn.id)?'':(inn.cat||''),addr:inn.addr||'',ll:inn.lat!=null?`${inn.lat}, ${inn.lon}`:'',fix:I.fix||'',park:I.park||'未確認',memo:I.memo||''}}save();adShow()})}
+ else if(a.step==='search'){b.innerHTML=`${H}<div class="flex adq"><input type="search" id="adQ" placeholder="${a.mode==='want'?'場所の名前（例：喫茶 ○○）':'宿の名前'}" value="${esc(a.q)}" autocomplete="off"><button class="btn sm" id="adGo">検索</button></div>
+  <p class="mini note" id="adMsg">${esc(a.msg||'2文字以上入れると、候補を自動でさがします。')}</p><div id="adRes"></div>
+  <div class="flex" style="margin-top:10px;flex-wrap:wrap">${a.how==='over'?'<button class="btn" id="adCur">検索せずに今の情報を直す</button>':''}<button class="btn" id="adHand">見つからないので名前だけで入れる</button>${a.mode==='inn'?'<button class="btn" id="adBk">戻る</button>':''}<button class="btn" id="adX">やめる</button></div>`;
+  adList();const q=$('#adQ');q.oninput=()=>{a.q=q.value;save();clearTimeout(adT);if(q.value.trim().length>=2)adT=setTimeout(()=>adRun(false),600)};q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(adT);adRun(false)}};
+  $('#adGo').onclick=()=>{clearTimeout(adT);adRun(false)};
+  $('#adHand').onclick=()=>{a.f=formFrom(null,{...(a.base||{}),name:a.q.trim()||(a.base||{}).name||'',cg:a.mode==='inn'?'宿・その他':undefined});a.pick=null;a.step='form';save();adShow()};
+  const cu=$('#adCur');if(cu)cu.onclick=()=>{a.f=formFrom(null,a.base);a.pick=null;a.step='form';save();adShow()};
+  const bk=$('#adBk');if(bk)bk.onclick=()=>{a.step='choose';a.how='';save();adShow()};
+  setTimeout(()=>{try{q.focus()}catch(e){}},50)}
+ else if(a.step==='detail'){const r=a.pick;b.innerHTML=`${H}<div class="addet"><b style="font-size:16px">${esc(r.name)}</b><div class="meta">${esc(r.type)}・${esc(r.cg)}</div>${r.addr?`<div class="mini">${esc(r.addr)}</div>`:''}
+  <div id="adMap" style="height:180px;border-radius:10px;margin:8px 0"></div><a class="glink" href="${esc(gmUrl(r))}" target="_blank" rel="noopener">Googleマップで確かめる</a></div>
+  <div class="flex" style="margin-top:12px"><button class="btn pri" id="adOk">OK</button><button class="btn" id="adBk">戻る</button><button class="btn" id="adX">やめる</button></div>`;
+  $('#adOk').onclick=()=>{const keep=a.f||{};a.f=formFrom(r,{...(a.base||{}),...(a.mode==='inn'?{cg:'宿・その他',fix:keep.fix||(a.base||{}).fix,park:keep.park||(a.base||{}).park,memo:keep.memo||(a.base||{}).memo}:{})});if(a.mode==='inn')a.f.cg='宿・その他';a.step='form';save();adShow()};
+  $('#adBk').onclick=()=>{a.step='search';save();adShow()};
+  setTimeout(()=>{const L=LF();if(!L||!$('#adMap'))return;try{ADM=L.map('adMap',{zoomControl:true,attributionControl:true}).setView([r.lat,r.lon],16);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'}).addTo(ADM);L.marker([r.lat,r.lon],{icon:pinIcon('★','#0d5c6b')}).addTo(ADM)}catch(e){}},60)}
+ else{const f=a.f||(a.f=formFrom(null,a.base));const want=a.mode!=='inn';
+  const opt=(v,list)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  let dsel=`<option value="-1">日程に入れない</option>`;for(let i=0;i<S.cfg.n;i++)dsel+=`<option value="${i}"${i===Number(f.day)?' selected':''}>${esc(dayPick(i))}</option>`;
+  b.innerHTML=`${H}<p class="note">${a.pick?'さがした結果から入れてあります。違う所は直してください。':'必要なところを入れてください。'}</p>
+  <div class="grid">
+  <label>名前</label><input type="text" data-f="name" value="${esc(f.name)}">
+  ${want?`<label>カテゴリー</label><select data-f="cg">${opt(f.cg,CGN)}</select>`:''}
+  <label>種類</label><input type="text" data-f="cat" value="${esc(f.cat)}" placeholder="${want?'例：カフェ・喫茶':'例：ホテル'}">
+  ${want?`<label>地域</label><select data-f="region"><option value=""${f.region?'':' selected'}>自分で足した所</option>${regions.map(x=>`<option${x===f.region?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+  <label>住所</label><input type="text" data-f="addr" value="${esc(f.addr)}">
+  <label>位置</label><span><input type="text" data-f="ll" value="${esc(f.ll)}" placeholder="35.0116, 135.7681"><br><span class="mini">緯度, 経度。空のときは移動時間を手で入れます。</span></span>
+  ${want?`<label>ひとこと</label><input type="text" data-f="hl" value="${esc(f.hl)}" placeholder="何がいいか">
+  <label>年末年始</label><input type="text" data-f="days" value="${esc(f.days)}" placeholder="営業日など">
+  <label>行きたい</label><span><label class="ck"><input type="checkbox" data-f="Y"${f.Y?' checked':''}> Y</label> <label class="ck"><input type="checkbox" data-f="M"${f.M?' checked':''}> M</label></span>
+  <label>日程</label><select data-f="day">${dsel}</select>
+  <label>滞在（分）</label><input type="number" inputmode="numeric" min="0" data-f="stay" value="${esc(f.stay)}" placeholder="空なら自動">`:`
+  <label>チェックイン</label><span><input type="time" data-f="fix" value="${esc(f.fix)}"> <span class="mini">着きたい時刻</span></span>
+  <label>駐車場</label><select data-f="park">${opt(f.park||'未確認',['未確認','あり','なし'])}</select>
+  <label>メモ</label><input type="text" data-f="memo" value="${esc(f.memo)}" placeholder="予約名など">`}
+  </div><p class="mini note" id="adErr"></p>
+  <div class="flex" style="margin-top:12px;flex-wrap:wrap"><button class="btn pri" id="adSave">${a.mode==='want'?'足す':a.mode==='edit'?'直す':a.how==='replace'?'この宿に置き換える':'上書きする'}</button><button class="btn" id="adBk">${a.mode==='edit'?'名前でさがし直す':'戻る'}</button>${a.mode==='edit'?'<button class="btn del" id="adDel">この場所を消す</button>':''}<button class="btn" id="adX">やめる</button></div>`;
+  b.querySelectorAll('[data-f]').forEach(el=>{const ev=el.type==='checkbox'||el.tagName==='SELECT'?'onchange':'oninput';el[ev]=()=>{f[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;save()}});
+  $('#adBk').onclick=()=>{a.step=a.pick?'detail':'search';if(a.mode==='edit'){a.step='search';a.base={...f}}save();adShow()};
+  $('#adSave').onclick=()=>adCommit();
+  const dl=$('#adDel');if(dl)dl.onclick=()=>{const x=byId(a.id);if(!x||!confirm(`「${x.name}」を消しますか？日程からも外れます。`))return;S.order=S.order.map(o=>o.filter(y=>y!==a.id));S.custom=S.custom.filter(c=>c.id!==a.id);delete S.want[a.id];delete S.info[a.id];adClear();d.close();toast('消しました');render()}}
+ const x=$('#adX');if(x)x.onclick=()=>{adClear();d.close();render()};
+ d.onclose=()=>{d.onclose=null;if(ADM){try{ADM.remove()}catch(e){}ADM=null}render()};if(!d.open)d.showModal()}
+function adList(){const a=AD();const el=$('#adRes');if(!el||!a)return;
+ el.innerHTML=a.res&&a.res.length?`<ul class="adres">${a.res.map((r,k)=>`<li><button data-pk="${k}"><b>${esc(r.name)}</b><span class="mini">${esc(r.type)}${r.addr?'・'+esc(r.addr):''}</span></button></li>`).join('')}</ul>`:'';
+ el.querySelectorAll('[data-pk]').forEach(btn=>btn.onclick=()=>{a.pick=a.res[Number(btn.dataset.pk)];a.step='detail';save();adShow()})}
+async function adRun(more){const a=AD();if(!a)return;const q=(a.q||'').trim();const m=$('#adMsg');if(q.length<2){if(m)m.textContent='2文字以上入れてください。';return}
+ const my=++adSeq;if(m)m.textContent='さがしています…';
+ const inn=a.mode==='inn'?byId(a.id):null;
+ try{let r=await geoSearch(q,inn,more);if(my!==adSeq)return;
+  if(!r.length&&!more){try{r=await geoSearch(q,inn,true);more=true}catch(e){}if(my!==adSeq)return}
+  a.res=r.slice(0,8);a.msg=r.length?`${r.length}件見つかりました。選ぶと詳しく見られます。`:'見つかりませんでした。言い方を変えるか、名前だけで入れてください。';save();
+  const m2=$('#adMsg');if(m2)m2.textContent=a.msg;adList()}
+ catch(e){if(my!==adSeq)return;a.msg='検索サービスにつながりませんでした。少し待ってもう一度「検索」を押すか、名前だけで入れてください。';save();const m2=$('#adMsg');if(m2)m2.textContent=a.msg}}
+function adCommit(){const a=AD();const f=a.f;const err=$('#adErr');const name=(f.name||'').trim();if(!name){if(err)err.textContent='名前を入れてください。';return}
+ const p=ll(f.ll);if((f.ll||'').trim()&&!p){if(err)err.textContent='位置は「35.0116, 135.7681」のように入れてください。';return}
+ const lat=p?p.lat:null,lon=p?p.lon:null;const S2=s=>String(s||'').trim();
+ const base={name:name.slice(0,60),lat,lon,cat:S2(f.cat).slice(0,30),addr:S2(f.addr).slice(0,120)};
+ const d=$('#dlg');
+ if(a.mode==='want'||a.mode==='edit'){
+  const cg=CGN.includes(f.cg)?f.cg:'宿・その他';const kind=cg==='宿・その他'&&/宿|ホテル|旅館|ゲストハウス|ホステル|民宿/.test(base.cat+name)?'宿':'その他';
+  const rec={...base,kind,cg,region:regions.includes(f.region)?f.region:'',hl:S2(f.hl).slice(0,80),days:S2(f.days).slice(0,120)};
+  let id=a.id;if(a.mode==='edit'){const c=S.custom.find(c=>c.id===id);if(!c){adClear();d.close();render();return}Object.assign(c,rec)}else{id='c'+Date.now();S.custom.push({id,...rec})}
+  S.want[id]={Y:!!f.Y,M:!!f.M};const I=inf(id);I.stay=f.stay===''||f.stay==null?null:Math.max(0,Number(f.stay)||0);
+  const dd=Number(f.day);if(dd!==dayOf(id)){if(kind==='宿'&&dd>=0){nDays();S.order=S.order.map(o=>o.filter(x=>x!==id));S.order[dd].push(id);save()}else moveTo(id,dd)}
+  const msg=a.mode==='edit'?'直しました':`「${rec.name}」を足しました`+(dd>=0?`（${dayDate(dd)}）`:'');adClear();save();d.close();toast(msg);
+  if(a.mode==='want'){S.ui.f='all';S.ui.q='';S.ui.r='all'}render();setTimeout(()=>{const r=document.getElementById('r-'+id);if(r&&S.ui.tab==='pPick'){r.scrollIntoView({block:'center'});r.classList.add('flash');setTimeout(()=>r.classList.remove('flash'),1800)}},80);return}
+ // 宿
+ const old=byId(a.id);const o=S.order[a.day]||[];const k=o.indexOf(a.id);
+ const setInfo=id=>{const I=inf(id);I.fix=/^\d\d:\d\d$/.test(f.fix||'')?f.fix:'';I.park=['あり','なし','未確認'].includes(f.park)?f.park:'未確認';I.memo=S2(f.memo).slice(0,200)};
+ if(a.how==='over'&&old&&isC(old.id)){Object.assign(old,{...base,kind:'宿',cg:'宿・その他'});setInfo(old.id);adClear();save();d.close();toast('宿を直しました');render();return}
+ const id='c'+Date.now();S.custom.push({id,...base,kind:'宿',cg:'宿・その他',region:guessRegion(lat,lon),hl:'',days:''});
+ if(a.how==='over'&&old&&S.info[old.id]){const I0=S.info[old.id];S.info[id]={...I0};delete S.info[id].mvFrom;S.info[id].mv=null}
+ setInfo(id);
+ if(k>=0)o.splice(k,1,id);else{nDays();S.order[a.day].push(id)}
+ adClear();save();d.close();toast(a.how==='replace'?'宿を置き換えました':'宿を直しました');render()}
+function adBanner(kind){const a=AD();if(!a)return '';const isI=a.mode==='inn';if((kind==='inn')!==isI)return '';const t=a.mode==='want'?'行きたい所の追加':a.mode==='edit'?'足した所の直し':'宿の直し';const nm=a.f&&a.f.name||a.q||'';return `<div class="alert warn adb">書きかけの${t}があります${nm?'（'+esc(nm)+'）':''}。<button class="btn sm" data-adgo>続ける</button> <button class="btn sm" data-addel>消す</button></div>`}
+function bindBanner(){document.querySelectorAll('[data-adgo]').forEach(b=>b.onclick=()=>adShow());document.querySelectorAll('[data-addel]').forEach(b=>b.onclick=()=>{adClear();render()})}
 function rSet(){
  const h=S.cfg.home;
  $('#pSet').innerHTML=`
- <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。地図の絵は OpenStreetMap から読み込みます（見ている範囲の地図の絵を取りに行くだけで、名前や日付は送りません）。また「整理」を押したときだけ、移動時間を調べるために各場所と出発地の位置（緯度・経度）を無料の道案内サービス（OSRM）に送ります。名前や日付は送りません。場所の名前を押すと、近くのコンビニと駐車場に印をつけます。候補の142か所の分は、2026年12月時点の OpenStreetMap の地図データから前もって調べてこのページに入れてあるので、どこにも送りません（その後にできた店は出ません）。自分で足した場所のときだけ、その場所の位置を OpenStreetMap の地図データを調べる無料の検索サービス（Overpass。つながらないときは同じ仕組みの別の公開サーバー）に送って探します。名前や日付は送りません。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
+ <div class="box"><h2>保存のしかた</h2><p class="note">入れた内容は、このスマホのこのブラウザの中にだけ保存されます。インターネット上には送られません。地図の絵は OpenStreetMap から読み込みます（見ている範囲の地図の絵を取りに行くだけで、名前や日付は送りません）。また「整理」を押したときだけ、移動時間を調べるために各場所と出発地の位置（緯度・経度）を無料の道案内サービス（OSRM）に送ります。名前や日付は送りません。場所の名前を押すと、近くのコンビニと駐車場に印をつけます。候補の142か所の分は、2026年12月時点の OpenStreetMap の地図データから前もって調べてこのページに入れてあるので、どこにも送りません（その後にできた店は出ません）。自分で足した場所のときだけ、その場所の位置を OpenStreetMap の地図データを調べる無料の検索サービス（Overpass。つながらないときは同じ仕組みの別の公開サーバー）に送って探します。名前や日付は送りません。「行きたい所」の＋や「宿を直す」で場所の名前を入れたときは、候補を出すために、入れた文字を OpenStreetMap の地図データを調べる無料の検索サービス（Photon。見つからないときは Nominatim）に送ります。宿を直すときは、近い候補を先に出すために今の宿の位置も送ります。出発地や日付は送りません。もう1人と同じ旅程を見るときは、下の「共有リンクを作る」でリンクを作ってLINEなどで送ってください。開いた側に読み込まれます。送ったあとの変更は自動ではそろわないので、直したらもう一度送ります。</p></div>
  <div class="box"><h2>出発地</h2><p class="note">1日目の出発と、最後の日の帰りの計算に使います。家の場所はこの端末の中だけに保存され、ページには載りません（共有リンクには入ります。「整理」を押すと道案内サービスに位置だけ送ります）。</p>
  <div class="grid"><label>名前</label><input type="text" id="hN" value="${esc(h?h.name:'自宅')}">
  <label>場所</label><input type="text" id="hL" value="${h?esc(h.lat+', '+h.lon):''}" placeholder="35.6812, 139.7671"></div>
