@@ -61,6 +61,17 @@ input[type=time]{width:110px}
 .alert.warn{background:#fef9c3;color:#713f12}
 .alert.bad{background:#fee2e2;color:#7f1d1d}
 .alert.ok{background:#dcfce7;color:#14532d}
+.plans{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+.plans .lb{font-size:13px;color:#555}
+.plans button.pl{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:14px}
+.plans button.pl.on{background:#0e5a66;color:#fff;border-color:#0e5a66}
+.alert.plan{background:#ede9fe;color:#3b0764}
+.cmp{width:100%;border-collapse:collapse;font-size:13px}
+.cmp th,.cmp td{border-bottom:1px solid var(--line);padding:6px 5px;vertical-align:top;text-align:left}
+.cmp tr.df td{background:#fef9c3}
+.cmp .cd{font-size:12px;color:#555}
+.cmp .cn{font-size:12px;color:#6b21a8}
+.dnote{font-size:13px;color:#6b21a8;margin-top:2px}
 .tl{position:relative;margin:6px 0 0 6px;padding-left:16px;border-left:3px solid #c9d6da}
 .pt{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;position:relative}
 .pt:before{content:"";position:absolute;left:-25px;top:16px;width:13px;height:13px;border-radius:50%;background:var(--main);border:3px solid var(--bg)}
@@ -855,9 +866,9 @@ const KEY='nenmatsu-tabi-v1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const KINDS=['宿','実家','食事','ライブ','その他'];
-const S0=()=>({want:{},order:[],info:{},custom:[],dep:[],rt:{},cfg:{n:9,start:'',home:null,limit:9,dir:'north',target:'any'},ui:{tab:'pPick',f:'all',r:'all',q:'',day:0}});
+const S0=()=>({want:{},order:[],info:{},custom:[],dep:[],dn:[],plans:[],undo:[],rt:{},cfg:{n:9,start:'',home:null,limit:9,dir:'north',target:'any'},ui:{tab:'pPick',f:'all',r:'all',q:'',day:0,plan:0}});
 let S=S0();
-try{const t=JSON.parse(localStorage.getItem(KEY)||'null');if(t)S=clean(t)}catch(e){}
+try{const t=JSON.parse(localStorage.getItem(KEY)||'null');if(t)S=activate(clean(t))}catch(e){}
 function num(v,d){v=Number(v);return isFinite(v)?v:d}
 function clean(t){
  const s=S0();
@@ -872,10 +883,19 @@ function clean(t){
  const c=t.cfg||{};s.cfg.n=Math.min(20,Math.max(1,Math.round(num(c.n,9))));s.cfg.start=/^\d{4}-\d\d-\d\d$/.test(c.start||'')?c.start:'';
  if(c.home&&isFinite(c.home.lat)&&isFinite(c.home.lon))s.cfg.home={name:String(c.home.name||'出発地').slice(0,40),lat:Number(c.home.lat),lon:Number(c.home.lon)};
  s.cfg.limit=Math.min(16,Math.max(3,num(c.limit,9)));s.cfg.dir=c.dir==='west'?'west':'north';s.cfg.target=['any','both','Y','M'].includes(c.target)?c.target:'any';
- const u=t.ui||{};s.ui={...s.ui,...u};
+ if(Array.isArray(t.dn))s.dn=t.dn.slice(0,30).map(x=>typeof x==='string'?x.slice(0,200):'');
+ const part=q=>{const r=clean({custom:t.custom,order:q&&q.order,info:q&&q.info,dep:q&&q.dep,dn:q&&q.dn});return {order:r.order,dep:r.dep,info:r.info,dn:r.dn}};
+ if(Array.isArray(t.plans))s.plans=t.plans.filter(q=>q&&typeof q==='object').slice(0,5).map(q=>({name:String(q.name||'案').slice(0,20),...part(q)}));
+ if(Array.isArray(t.undo))s.undo=t.undo.filter(u=>u&&(u.kind==='move'&&u.A||u.kind==='del'&&u.plan)).slice(-5).map(u=>({kind:u.kind,at:num(u.at,0),label:String(u.label||'').slice(0,80),...(u.kind==='move'?{A:part(u.A)}:{pos:Math.max(0,Math.round(num(u.pos,0))),plan:{name:String(u.plan.name||'案').slice(0,20),...part(u.plan)}})}));
+ const u=t.ui||{};s.ui={...s.ui,...u};s.ui.plan=Math.max(0,Math.round(num(s.ui.plan,0)));
  return s;
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// プラン（A＝メイン、B以降＝検討中の案）。保存するときは、いつも一番上にプランAを置く
+function activate(s){const k=s.ui.plan|0;delete s.A;if(k>0&&s.plans[k-1]){const p=s.plans[k-1];s.A={order:s.order,dep:s.dep,info:s.info,dn:s.dn};s.order=p.order;s.dep=p.dep;s.info=p.info;s.dn=p.dn}else s.ui.plan=0;return s}
+function toStore(){const k=S.ui.plan|0;const o={...S};delete o.A;if(k>0&&S.A){o.order=S.A.order;o.dep=S.A.dep;o.info=S.A.info;o.dn=S.A.dn;o.plans=S.plans.map((p,j)=>j===k-1?{...p,order:S.order,dep:S.dep,info:S.info,dn:S.dn}:p)}return o}
+const cp=o=>JSON.parse(JSON.stringify(o));
+function reStore(o){S=activate(clean(cp(o)))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(toStore()))}catch(e){}}
 const byId=id=>P.find(p=>p.id===id)||S.custom.find(c=>c.id===id);
 const isC=id=>/^c/.test(id);
 function nDays(){while(S.order.length<S.cfg.n)S.order.push([]);return S.cfg.n}
@@ -947,7 +967,7 @@ function autoAssign(){
  S.order=days;
  save();return null}
 // 共有リンク
-async function packURL(){const j=JSON.stringify({v:1,want:S.want,order:S.order,info:S.info,custom:S.custom,dep:S.dep,cfg:S.cfg});let b;
+async function packURL(){const T=toStore();const j=JSON.stringify({v:1,want:T.want,order:T.order,info:T.info,custom:T.custom,dep:T.dep,dn:T.dn,plans:T.plans,cfg:T.cfg});let b;
  try{const cs=new CompressionStream('deflate-raw');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(j));w.close();b='z'+b64(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}catch(e){b='j'+b64(new TextEncoder().encode(j))}
  return location.href.split('#')[0]+'#p='+b}
 function b64(u){let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
@@ -1054,13 +1074,14 @@ function rPick(){
  list=list.filter(x=>{const W=w(x.id);if(f==='Y'&&!W.Y)return false;if(f==='M'&&!W.M)return false;if(f==='both'&&!(W.Y&&W.M))return false;if(f==='free'&&!((W.Y||W.M)&&dayOf(x.id)<0))return false;if(q&&!((x.name||'')+(x.cat||'')+(x.hl||'')).includes(q))return false;return true});
  const pre=list,g=S.ui.g||'all';list=pre.filter(x=>(r==='all'||rgOf(x)===r)&&(g==='all'||gnOf(x)===g));
  const cY=Object.values(S.want).filter(x=>x.Y).length,cM=Object.values(S.want).filter(x=>x.M).length,cB=Object.values(S.want).filter(x=>x.Y&&x.M).length;
- $('#pPick').innerHTML=`<p class="note">YとMそれぞれの「行きたい」を押して、右の欄で何日目に入れるかを選びます。印：Y ${cY}か所、M ${cM}か所、2人とも ${cB}か所。</p>
+ $('#pPick').innerHTML=`${planBanner()}<p class="note">YとMそれぞれの「行きたい」を押して、右の欄で何日目に入れるかを選びます。印：Y ${cY}か所、M ${cM}か所、2人とも ${cB}か所。</p>
  ${adBanner('want')}<div class="qrow"><input type="search" class="search" id="q" placeholder="名前や種類でさがす" value="${esc(q)}"><button class="btn plus" id="addW" aria-label="行きたい所を足す" title="行きたい所を足す">＋</button></div>
  <div class="chips" id="fc">${F.map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
  <p class="meta">${list.length}か所を表示${(g!=='all'||r!=='all')?`（${[g,r].filter(v=>v!=='all').map(esc).join('・')}） <button class="btn sm" id="gAll">しぼり込みをやめる</button>`:''}</p>
  ${list.map((x,n)=>{const W=w(x.id);return `<div class="row" id="r-${esc(x.id)}"><h3>${gmUrl(x)?`<a class="pn" href="${esc(gmUrl(x))}" target="_blank" rel="noopener" style="background:${catCol(x)}" aria-label="${esc(x.name)}をGoogleマップで開く">${n+1}</a>`:`<span class="pn" style="background:${catCol(x)}">${n+1}</span>`}${x.lat!=null?`<button class="fly" data-fly="${esc(x.id)}" aria-label="${esc(x.name)}を地図で見る">${esc(x.name)}</button>`:esc(x.name)}${isC(x.id)?'':mk(x.y4)}</h3><div class="meta">${esc(x.cat||x.kind)}・${esc(x.region||'自分で足した所')}</div>${x.hl?`<p class="hl">${esc(x.hl)}</p>`:''}${x.days?`<p class="days">年末年始：${esc(x.days)}</p>`:''}
  <div class="acts"><button class="who y${W.Y?' on':''}" data-w="Y" data-id="${esc(x.id)}" aria-pressed="${!!W.Y}">Y</button><button class="who m${W.M?' on':''}" data-w="M" data-id="${esc(x.id)}" aria-pressed="${!!W.M}">M</button>${daySel(x.id)}${isC(x.id)?`<button class="btn sm" data-edit="${esc(x.id)}">直す</button>`:''}</div></div>`}).join('')||'<p class="note">当てはまる所がありません。</p>'}`;
  $('#addW').onclick=()=>adOpenWant();bindBanner();
+ $('#pPick').querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>switchPlan(Number(b.dataset.plan)));
  $('#q').oninput=e=>{S.ui.q=e.target.value;save();clearTimeout(rPick.t);rPick.t=setTimeout(()=>{const p=e.target.selectionStart;rPick();const q2=$('#q');q2.focus();q2.setSelectionRange(p,p)},250)};
  $('#fc').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ui.f=b.dataset.f;save();rPick()};
  if($('#gAll'))$('#gAll').onclick=()=>{S.ui.g='all';S.ui.r='all';save();rPick()};
@@ -1107,10 +1128,12 @@ function rPlan(){
  const n=nDays();let i=Math.min(S.ui.day||0,n-1);S.ui.day=i;
  const all=Array.from({length:n},(_,k)=>calc(k));
  const c=all[i];
- const ov=`<table class="overview"><tr><th>日</th><th>所</th><th>出発</th><th>終わり</th><th>運転</th></tr>${all.map((d,k)=>`<tr data-go="${k}" class="${k===i?'cur':''}"><td>${esc(dayShort(k))}</td><td>${d.rows.length}</td><td>${d.used?m2t(d.dep):''}</td><td>${d.used?m2t(d.end):''}</td><td>${d.used?dur(d.drive):''}</td></tr>`).join('')}</table>`;
+ const ov=`<table class="overview"><tr><th>日</th><th>所</th><th>出発</th><th>終わり</th><th>運転</th></tr>${all.map((d,k)=>`<tr data-go="${k}" class="${k===i?'cur':''}"><td>${esc(dayShort(k))}</td><td>${d.rows.length}${!d.rows.length&&S.dn[k]?' 未定':''}</td><td>${d.used?m2t(d.dep):''}</td><td>${d.used?m2t(d.end):''}</td><td>${d.used?dur(d.drive):''}</td></tr>`).join('')}</table>`;
  let msg='';
  if(c.need){const x=byId(c.need.id);const ok=c.need.t>=c.dep;msg=`<div class="alert ${ok?'ok':'bad'}">${esc(x.name)}に${m2t(c.need.fix)}に着くには、${m2t(c.need.t)}までに出発します。${ok?'今の出発時刻で間に合います。':'今の出発時刻では遅れます。'} <button class="btn sm" id="useNeed">出発を${m2t(c.need.t)}にする</button></div>`}
- if(c.missing)msg+=`<div class="alert warn">位置が分からない立ち寄りが${c.missing}か所あります。その手前の「移動」の欄に分を入れてください。</div>`;
+ const undR=c.rows.filter(r=>r.x&&isInn(r.x)&&/未定/.test(r.x.name||''));const und=undR.filter(r=>r.mv==null).length;
+ if(undR.length)msg+=`<div class="alert warn">この日の宿はまだ決まっていません${und?'。宿までの時刻は出ません':'（位置は仮）'}。決まったら「宿を直す」で入れてください。</div>`;
+ if(c.missing-und>0)msg+=`<div class="alert warn">位置が分からない立ち寄りが${c.missing-und}か所あります。その手前の「移動」の欄に分を入れてください。</div>`;
  if(i===0&&!S.cfg.home)msg+=`<div class="alert warn">出発地がまだありません。「設定・共有」で入れると、最初の移動時間も出ます。</div>`;
  const gm=gmap(i);
  const rows=c.rows.map((r,k)=>{const I=S.info[r.id]||{};const x=r.x;const nm=x?x.name:'（消えた場所）';
@@ -1133,10 +1156,12 @@ function rPlan(){
  const last=c.rows.length?c.rows[c.rows.length-1].x:c.st;
  const free=Object.keys(S.want).filter(id=>{const w=S.want[id];return w&&(w.Y||w.M)&&dayOf(id)<0&&byId(id)}).map(byId);
  const near=last&&last.lat!=null?free.filter(x=>x.lat!=null).map(x=>({x,e:est(last,x)})).sort((a,b)=>a.e.min-b.e.min).slice(0,6):free.slice(0,6).map(x=>({x,e:null}));
- $('#pPlan').innerHTML=`${ov}
+ $('#pPlan').innerHTML=`${planBar()}${ov}
  <div class="chips" id="dc">${all.map((d,k)=>`<button data-go="${k}" class="${k===i?'on':''}">${esc(dayShort(k))}（${d.rows.length}）</button>`).join('')}</div>
  <div class="box"><h2>${esc(dayLabel(i))}</h2>
- <div class="flex"><label>出発時刻 <input type="time" id="dep" value="${esc(S.dep[i]||'09:00')}"></label></div>
+ <div class="flex"><label>出発時刻 <input type="time" id="dep" value="${esc(S.dep[i]||'09:00')}"></label><label>この日のメモ <input type="text" id="dnI" maxlength="200" value="${esc(S.dn[i]||'')}" placeholder="例：宿は未定"></label></div>
+ ${S.dn[i]?`<div class="dnote">${esc(S.dn[i])}</div>`:''}
+ ${S.ui.plan?`<div class="flex" style="margin-top:8px"><button class="btn" id="toA">この日をプランAへ移す</button></div>`:''}
  <div class="flex" style="margin-top:8px"><button class="btn pri" id="seiri">整理（移動時間を調べ直す）</button><button class="btn" id="opt" ${c.rows.length<2?'disabled':''}>道順を最適化</button><button class="btn" id="addC">立ち寄り・宿を足す</button>${gm?`<a class="btn" href="${esc(gm)}" target="_blank" rel="noopener">Googleマップで道順</a>`:''}</div>
  <p class="note">「整理」を押すと、全部の日の移動時間を道路の道のりで調べ直して、時刻を組み直します。手で入れた移動・滞在・着きたい時刻・出発時刻はそのまま使います。渋滞は入らないので1割増しにしています。フェリーや歩く時間は手で入れてください。各区間の「地図で確認」で、その時刻のGoogleマップが開きます。</p>
  ${adBanner('inn')}${msg}
@@ -1151,6 +1176,9 @@ function rPlan(){
  const P2=$('#pPlan');
  P2.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{S.ui.day=Number(b.dataset.go);save();rPlan()});
  $('#dep').onchange=e=>{S.dep[i]=e.target.value;save();rPlan()};
+ $('#dnI').onchange=e=>{while(S.dn.length<=i)S.dn.push('');S.dn[i]=e.target.value.slice(0,200);save();rPlan()};
+ const ta=$('#toA');if(ta)ta.onclick=()=>moveDayDlg(S.ui.plan|0,i);
+ bindPlanBar(P2);
  $('#opt').onclick=()=>{optDay(i);toast('道順を並べ直しました');rPlan()};
  $('#seiri').onclick=()=>seiri();
  $('#addC').onclick=()=>addCustom(i);
@@ -1330,6 +1358,200 @@ function adCommit(){const a=AD();const f=a.f;const err=$('#adErr');const name=(f
  adClear();save();d.close();toast(a.how==='replace'?'宿を置き換えました':'宿を直しました');render()}
 function adBanner(kind){const a=AD();if(!a)return '';const isI=a.mode==='inn';if((kind==='inn')!==isI)return '';const t=a.mode==='want'?'行きたい所の追加':a.mode==='edit'?'足した所の直し':'宿の直し';const nm=a.f&&a.f.name||a.q||'';return `<div class="alert warn adb">書きかけの${t}があります${nm?'（'+esc(nm)+'）':''}。<button class="btn sm" data-adgo>続ける</button> <button class="btn sm" data-addel>消す</button></div>`}
 function bindBanner(){document.querySelectorAll('[data-adgo]').forEach(b=>b.onclick=()=>adShow());document.querySelectorAll('[data-addel]').forEach(b=>b.onclick=()=>{adClear();render()})}
+
+// ---- プランA・B ----
+const PL='ABCDEF';
+function planName(k){return k===0?'プランA（メイン）':`プラン${PL[k]}（${(S.plans[k-1]||{}).name||'案'}）`}
+function planShort(k){return k===0?'A メイン':`${PL[k]} ${(S.plans[k-1]||{}).name||'案'}`}
+function planData(k){const o=toStore();return k===0?{order:o.order,dep:o.dep,info:o.info,dn:o.dn}:o.plans[k-1]}
+function withPlan(k,fn){const keep=S;const o=cp(toStore());o.ui.plan=k;S=activate(clean(o));try{nDays();return fn()}finally{S=keep}}
+function switchPlan(k){const o=toStore();o.ui={...o.ui,plan:k,b4new:0};reStore(o);save();render()}
+function dIdx(ds){if(!S.cfg.start)return -1;const a=new Date(S.cfg.start+'T00:00:00'),b=new Date(ds+'T00:00:00');return Math.round((b-a)/864e5)}
+function newCid(){let n=Date.now();while(byId('c'+n))n++;return 'c'+n}
+function makeShikoku(){
+ const d31=dIdx('2026-12-31'),d1=d31+1,d2=d31+2,d3=d31+3;if(d31<0||d3>S.cfg.n-1)return null;
+ const A=cp(planData(0));const n=S.cfg.n;while(A.order.length<n)A.order.push([]);
+ if(!A.order.some(d=>d.length))return null;
+ let j=-1;for(let k=d31;k<n;k++){const xs=A.order[k].map(byId).filter(x=>x&&x.lat!=null);if(xs.length&&xs.filter(x=>x.lon<131.3&&x.lat<34.1).length*2>=xs.length){j=k;break}}
+ const B={name:'四国案',order:A.order.map(d=>d.slice()),dep:A.dep.slice(),info:A.info,dn:A.dn.slice()};
+ for(let k=d31;k<n;k++)B.order[k]=[];
+ if(j>=0){B.order[d31]=A.order[j].slice();B.dep[d31]=A.dep[j]||B.dep[d31]||''}
+ const has=id=>!!P.find(p=>p.id===id);
+ const I=(id,o)=>{B.info[id]={stay:null,buf:null,mv:null,park:'未確認',fix:'',memo:'',...(B.info[id]||{}),...o}};
+ const u1={id:newCid(),name:'道後の宿（未定）',kind:'宿',lat:33.8506,lon:132.7861};S.custom.push(u1);
+ const u2={id:newCid(),name:'鳴門あたりの宿（未定）',kind:'宿',lat:34.2,lon:134.6};S.custom.push(u2);
+ let prev='home';for(let k=d31;k>=0;k--){const o=B.order[k];if(o.length){prev=o[o.length-1];break}}
+ const G='混んでいない時のGoogleマップの目安';
+ // 1/1 福岡→道後
+ const o1=[];if(has('s140')){o1.push('s140');I('s140',{mv:440,mvFrom:prev,fix:'15:30',memo:`移動：しまなみ海道経由で約6時間20分（469km、${G}）＋途中のSAで昼食1時間。SAが元日に開いているかは未確認。本館は年中無休だが元日は混む。`})}
+ o1.push(u1.id);I(u1.id,{memo:'宿は未定（位置は仮）。道後の鯛めし「かどや」は元日休みなので、夕食付きの宿がよい。'});
+ B.order[d1]=o1;B.dep[d1]='08:00';
+ // 1/2 琴平→屋島→鳴門
+ const o2=[];let pv=u1.id;
+ if(has('s085')){o2.push('s085');I('s085',{mv:110,mvFrom:pv,fix:'09:30',stay:120,memo:'本宮まで785段。正月なので2時間みておく。'});pv='s085'}
+ if(has('s112')){o2.push('s112');I('s112',{mv:45,mvFrom:pv,fix:'12:25',stay:65,memo:'9:30〜17:30。混んでいるときの代わりは「製麺七や 善通寺店」（9〜17時）。'});pv='s112'}
+ if(has('s086')){o2.push('s086');I('s086',{mv:55,mvFrom:pv,fix:'14:35',stay:145,memo:'入館は16時まで、閉館17時。2日をゆったりにするなら、美術館を外す手もある。'});pv='s086'}
+ o2.push(u2.id);I(u2.id,{memo:'宿は未定（位置は仮）。夕食は宿で。'});
+ B.order[d2]=o2;B.dep[d2]='07:30';
+ B.dep[d3]='06:00';
+ B.dn[d31]=j>=0?`福岡で大晦日（中身はプランAの${dayDate(j)}の福岡の日を仮に入れた）`:'福岡で大晦日（行き先はまだ決めていない）';
+ B.dn[d1]=`福岡→道後。しまなみ海道経由で約6時間20分（469km、${G}）。途中のSAで昼食（元日に開いているかは未確認）。道後の宿は未定。`;
+ B.dn[d2]='琴平→屋島→鳴門。ゆったりにするなら大塚国際美術館を外す手もある。鳴門あたりの宿は未定、夕食は宿で。';
+ B.dn[d3]=`鳴門から帰る。約8時間（619km、${G}）。上りの渋滞のピークが予想されるので6時に出て、着は16〜17時ごろの見込み。`;
+ for(let k=0;k<n;k++)if(B.dn[k]==null)B.dn[k]='';
+ return B}
+function makeKyoto(){
+ const d31=dIdx('2026-12-31'),d1=d31+1,d2=d31+2,d3=d31+3;if(d31<0||d3>S.cfg.n-1)return null;
+ const A=cp(planData(0));const n=S.cfg.n;while(A.order.length<n)A.order.push([]);
+ if(!A.order.some(d=>d.length))return null;
+ let j=-1;for(let k=d31;k<n;k++){const xs=A.order[k].map(byId).filter(x=>x&&x.lat!=null);if(xs.length&&xs.filter(x=>x.lon<131.3&&x.lat<34.1).length*2>=xs.length){j=k;break}}
+ const C={name:'京都案',order:A.order.map(d=>d.slice()),dep:A.dep.slice(),info:A.info,dn:A.dn.slice()};
+ for(let k=d31;k<n;k++)C.order[k]=[];
+ if(j>=0){C.order[d31]=A.order[j].slice();C.dep[d31]=A.dep[j]||C.dep[d31]||''}
+ const has=id=>!!P.find(p=>p.id===id);
+ const I=(id,o)=>{C.info[id]={stay:null,buf:null,mv:null,park:'未確認',fix:'',memo:'',...(C.info[id]||{}),...o}};
+ const add=o=>{const x={id:newCid(),region:'京都',...o};S.custom.push(x);return x.id};
+ const ck=add({name:'京都の宿にチェックイン（宿は未定）',kind:'その他',cg:'宿・その他',lat:35.0037,lon:135.7588});
+ const k1=add({name:'京都の宿（未定）',kind:'宿',lat:35.0037,lon:135.7588});
+ const k2=add({name:'京都の宿（未定・2泊目）',kind:'宿',lat:35.0037,lon:135.7588});
+ const kt=add({name:'北野天満宮 筆始祭',kind:'その他',cg:'寺社・行事',cat:'寺社・正月行事',lat:35.0313,lon:135.7351,hl:'正月の筆始祭。10〜15時は書き初めができる'});
+ const tm=add({name:'西陣くらしの美術館 冨田屋',kind:'その他',cg:'建物・まち',cat:'町家・体験',lat:35.031,lon:135.7487,hl:'町家で正月の体験と伝統弁当'});
+ const kh=add({name:'京都国立博物館（新春の展示）',kind:'その他',cg:'美術館・博物館',cat:'博物館',lat:34.9897,lon:135.7731,hl:'1/2から開館、700円'});
+ const ym=add({name:'ジャズ喫茶 YAMATOYA',kind:'その他',cg:'音楽',cat:'ジャズ喫茶',lat:35.0172,lon:135.7776,hl:'ジャズ喫茶'});
+ let prev='home';for(let k=d31;k>=0;k--){const o=C.order[k];if(o.length){prev=o[o.length-1];break}}
+ const pos='位置は目安。';
+ I(ck,{mv:500,mvFrom:prev,fix:'16:30',stay:60,memo:'移動：福岡から山陽道で、休憩込み約8時間半（見積もり）。宿は未定（位置は仮）。'});
+ const o1=[ck];if(has('s022')){o1.push('s022');I('s022',{stay:90,memo:'夜の千本鳥居を歩く。'})}
+ o1.push(k1);I(k1,{memo:'宿は未定（位置は仮）。元日に開いている夕食の店は未確認なので、夕食付きの宿か当日探す。'});
+ C.order[d1]=o1;C.dep[d1]='08:00';
+ I(kt,{fix:'09:00',stay:90,memo:pos+'筆始祭。10〜15時は書き初めができる。'});
+ I(tm,{fix:'11:00',stay:150,memo:pos+'町家で正月の体験と伝統弁当。予約が必要。正月料金で1人約14,300円（予算より高い）。'});
+ I(kh,{fix:'14:00',stay:120,memo:pos+'新春の展示。1/2から開館、700円。'});
+ I(ym,{stay:90,memo:pos+'夕方に寄る。正月の営業は未確認。'});
+ I(k2,{memo:'宿は未定（位置は仮）。'});
+ C.order[d2]=[kt,tm,kh,ym,k2];C.dep[d2]='08:30';
+ C.dep[d3]='06:00';
+ C.dn[d31]=j>=0?`福岡で大晦日（中身はプランAの${dayDate(j)}の福岡の日を仮に入れた）`:'福岡で大晦日（行き先はまだ決めていない）';
+ C.dn[d1]='福岡→京都。山陽道で休憩込み約8時間半（見積もり）。宿は未定。夕食は元日に開いている店が未確認なので、夕食付きの宿か当日探す。';
+ C.dn[d2]='京都（行きの12/27・28とかぶらない所）。冨田屋は予約が必要で予算より高い。YAMATOYAの正月営業は未確認。元日・2日に京都で開くライブは見つからなかった。';
+ C.dn[d3]='京都から帰る。新名神・新東名・圏央道・関越で14時ごろ着の見込み（見積もり）。中央道は小仏トンネル付近の渋滞予測なので避ける。';
+ for(let k=0;k<n;k++)if(C.dn[k]==null)C.dn[k]='';
+ return C}
+function makeShikokuKyoto(){
+ const d31=dIdx('2026-12-31'),d1=d31+1,d2=d31+2,d3=d31+3;if(d31<0||d3>S.cfg.n-1)return null;
+ const A=cp(planData(0));const n=S.cfg.n;while(A.order.length<n)A.order.push([]);
+ if(!A.order.some(d=>d.length))return null;
+ let j=-1;for(let k=d31;k<n;k++){const xs=A.order[k].map(byId).filter(x=>x&&x.lat!=null);if(xs.length&&xs.filter(x=>x.lon<131.3&&x.lat<34.1).length*2>=xs.length){j=k;break}}
+ const D={name:'四国→京都案',order:A.order.map(d=>d.slice()),dep:A.dep.slice(),info:A.info,dn:A.dn.slice()};
+ for(let k=d31;k<n;k++)D.order[k]=[];
+ if(j>=0){D.order[d31]=A.order[j].slice();D.dep[d31]=A.dep[j]||D.dep[d31]||''}
+ const has=id=>!!P.find(p=>p.id===id);
+ const I=(id,o)=>{D.info[id]={stay:null,buf:null,mv:null,park:'未確認',fix:'',memo:'',...(D.info[id]||{}),...o}};
+ const add=o=>{const x={id:newCid(),...o};S.custom.push(x);return x.id};
+ const G='混んでいない時のGoogleマップの目安';
+ let prev='home';for(let k=d31;k>=0;k--){const o=D.order[k];if(o.length){prev=o[o.length-1];break}}
+ const dg=add({name:'道後の宿（未定）',kind:'宿',lat:33.8506,lon:132.7861,region:'四国'});
+ const o1=[];if(has('s140')){o1.push('s140');I('s140',{mv:440,mvFrom:prev,fix:'15:30',memo:`移動：しまなみ海道経由で約6時間20分（${G}）＋途中のSAで昼食1時間。SAが元日に開いているかは未確認。本館は元日も営業、混む。`})}
+ o1.push(dg);I(dg,{memo:'宿は未定（位置は仮）。道後の鯛めし「かどや」は元日休みなので、夕食付きの宿がよい。'});
+ D.order[d1]=o1;D.dep[d1]='08:00';
+ const ck=add({name:'京都駅近くの宿にチェックイン（宿は未定）',kind:'その他',cg:'宿・その他',lat:34.9858,lon:135.7588,region:'京都'});
+ const dn=add({name:'京都駅まわりで夕食（店は未定）',kind:'食事',lat:34.9858,lon:135.7588,region:'京都'});
+ const ki=add({name:'京都駅近くの宿（未定）',kind:'宿',lat:34.9858,lon:135.7588,region:'京都'});
+ const o2=[];let pv=dg;
+ if(has('s085')){o2.push('s085');I('s085',{mv:110,mvFrom:pv,fix:'09:30',stay:120,memo:'本宮まで785段。正月なので2時間みておく。'});pv='s085'}
+ if(has('s112')){o2.push('s112');I('s112',{mv:45,mvFrom:pv,fix:'12:25',stay:65,memo:'釜あげうどん。2日は9:30〜17:30営業。'});pv='s112'}
+ o2.push(ck);I(ck,{mv:200,mvFrom:pv,fix:'17:00',stay:15,memo:'移動：鳴門・淡路島経由で京都へ約3時間（見積もり）。宿は未定（位置は仮、京都駅近く）。'});
+ if(has('s022')){o2.push('s022');I('s022',{mv:10,mvFrom:ck,buf:5,fix:'17:30',stay:105,memo:'夕方の千本鳥居。神社の駐車場は12/31〜1/5使えないので、京都駅からJRで稲荷駅へ（移動は電車の目安）。'})}
+ o2.push(dn);I(dn,{mv:10,mvFrom:has('s022')?'s022':ck,buf:5,fix:'19:30',stay:60,memo:'2日に開いている店は未確認。伏見の「鳥せい本店」は12/31〜1/4休み。'});
+ o2.push(ki);I(ki,{mv:5,mvFrom:dn,buf:0,memo:'宿は未定（位置は仮、京都駅近く）。'});
+ D.order[d2]=o2;D.dep[d2]='07:30';
+ D.dep[d3]='06:00';
+ D.dn[d31]=j>=0?`福岡で大晦日（中身はプランAの${dayDate(j)}の福岡の日を仮に入れた）`:'福岡で大晦日（行き先はまだ決めていない）';
+ D.dn[d1]=`福岡→道後。しまなみ海道経由で約6時間20分（${G}）。途中のSAで昼食（元日に開いているかは未確認）。道後の宿は未定、夕食付きがよい。`;
+ D.dn[d2]='道後→琴平→屋島→鳴門・淡路島経由で京都。京都の宿は未定。伏見稲荷へは電車。2日の夕食の店は未確認。YAMATOYAの正月営業も未確認。';
+ D.dn[d3]='京都から帰る。6時に出て14時ごろ着、混めば16時ごろの見込み（見積もり）。';
+ for(let k=0;k<n;k++)if(D.dn[k]==null)D.dn[k]='';
+ return D}
+function autoShikoku(){if((S.ui.plan|0))return;let made=0;
+ if(!S.ui.b4&&!S.plans.length){const B=makeShikoku();if(B){S.plans.push(B);S.ui.b4=1;made=1}}
+ if(S.ui.b4&&!S.ui.c4&&S.plans.length<5){const C=makeKyoto();if(C){S.plans.push(C);S.ui.c4=1;made=1}}
+ if(S.ui.c4&&!S.ui.d4&&S.plans.length<5){const D=makeShikokuKyoto();if(D){S.plans.push(D);S.ui.d4=1;made=1}}
+ if(made){S.ui.b4new=1;save()}}
+function addPlan(B){const o=toStore();o.plans=[...o.plans,B];o.ui={...o.ui,plan:o.plans.length};reStore(o);save();render()}
+function planBanner(){const k=S.ui.plan|0;if(!k)return '';return `<div class="alert plan">いまは<b>${esc(planName(k))}</b>を表示しています。ここで直すと${esc(planName(k))}だけが変わり、プランAはそのままです。 <button class="btn sm" data-plan="0">プランAを表示</button></div>`}
+function planBar(){const k=S.ui.plan|0;const u=S.undo[S.undo.length-1];
+ return `<div class="plans"><span class="lb">プラン</span>${[0,...S.plans.map((_,j)=>j+1)].map(j=>`<button class="pl${j===k?' on':''}" data-plan="${j}">${esc(planShort(j))}</button>`).join('')}<button class="btn sm" id="plAdd" aria-label="新しいプランを作る">＋</button>${S.plans.length?'<button class="btn sm" id="plCmp">見比べる</button>':''}${k?'<button class="btn sm" id="plEd">名前・消す</button>':''}</div>
+ ${u?`<div class="flex" style="margin:-2px 0 8px"><button class="btn sm" id="plUndo">元に戻す</button><span class="mini">${esc(u.label)}</span></div>`:''}
+ ${S.ui.b4new&&S.plans.length?`<div class="alert plan">検討中のプランを作りました。プランB（四国案）は1/1道後、1/2琴平・屋島・鳴門。プランC（京都案）は1/1・1/2京都。プランD（四国→京都案）は1/1道後、1/2琴平・屋島から京都。どれも12/30まではプランAと同じ、12/31は福岡、1/3に帰る形で、宿は未定です。プランAは変えていません。 <button class="btn sm" id="b4ok">わかった</button></div>`:''}
+ ${planBanner()}`}
+function bindPlanBar(root){
+ root.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>switchPlan(Number(b.dataset.plan)));
+ const a=$('#plAdd');if(a)a.onclick=plAddDlg;const c=$('#plCmp');if(c)c.onclick=()=>cmpDlg();const e=$('#plEd');if(e)e.onclick=plEdDlg;
+ const ok=$('#b4ok');if(ok)ok.onclick=()=>{S.ui.b4new=0;save();render()};
+ const un=$('#plUndo');if(un)un.onclick=()=>{if(!un.dataset.ok){un.dataset.ok=1;un.textContent='もう一度押すと戻します';setTimeout(()=>{un.dataset.ok='';un.textContent='元に戻す'},5000);return}undoLast()}}
+function plAddDlg(){const b=$('#dlgBody');const k=S.ui.plan|0;const can=S.plans.length<5;
+ b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">新しいプランを作る</h2>${can?`<p class="note">今表示している${esc(planName(k))}を写して、別のプランを作ります。写したあとに直しても、もとのプランは変わりません。</p>
+ <label class="mini" style="display:block;margin:8px 0">名前 <input type="text" id="plN" maxlength="20" placeholder="例：山陰案"></label>
+ <div class="flex"><button class="btn pri" id="plMk">写して作る</button>${dIdx('2026-12-31')>=0&&dIdx('2027-01-03')<S.cfg.n?'<button class="btn" id="plSk">四国案のひな形で作る</button><button class="btn" id="plKy">京都案のひな形で作る</button><button class="btn" id="plSK">四国→京都案のひな形で作る</button>':''}<button class="btn" id="plX">やめる</button></div>
+ <p class="note">ひな形はどれも12/30まではプランAと同じ、12/31は福岡、1/3に帰る形です。四国案は1/1道後・1/2琴平・屋島・鳴門、京都案は1/1・1/2京都、四国→京都案は1/1道後・1/2琴平・屋島から京都（宿は未定）。</p>`:'<p class="note">プランは6つまでです。使わないプランを消してから作ってください。</p><div class="flex"><button class="btn" id="plX">閉じる</button></div>'}`;
+ const d=$('#dlg');d.onclose=null;d.showModal();$('#plX').onclick=()=>d.close();
+ const m=$('#plMk');if(m)m.onclick=()=>{const nm=($('#plN').value||'').trim()||'案'+PL[S.plans.length+1];const src=cp({order:S.order,dep:S.dep,info:S.info,dn:S.dn});d.close();addPlan({name:nm.slice(0,20),...src});toast(`${planName(S.ui.plan)}を作りました`)};
+ const skq=$('#plSK');if(skq)skq.onclick=()=>{const D=makeShikokuKyoto();d.close();if(!D){toast('プランAに場所が入っていないので作れませんでした');return}addPlan(D);toast(`${planName(S.ui.plan)}を作りました`)};
+ const ky=$('#plKy');if(ky)ky.onclick=()=>{const C=makeKyoto();d.close();if(!C){toast('プランAに場所が入っていないので作れませんでした');return}addPlan(C);toast(`${planName(S.ui.plan)}を作りました`)};
+ const sk=$('#plSk');if(sk)sk.onclick=()=>{const B=makeShikoku();d.close();if(!B){toast('プランAに場所が入っていないので作れませんでした');return}addPlan(B);toast(`${planName(S.ui.plan)}を作りました`)}}
+function plEdDlg(){const k=S.ui.plan|0;if(!k)return;const b=$('#dlgBody');
+ b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">${esc(planName(k))}</h2>
+ <label class="mini" style="display:block;margin:8px 0">名前 <input type="text" id="plN" maxlength="20" value="${esc(S.plans[k-1].name)}"></label>
+ <div class="flex"><button class="btn pri" id="plSv">名前を変える</button><button class="btn del" id="plDel">このプランを消す</button><button class="btn" id="plX">閉じる</button></div>
+ <p class="note">消しても「元に戻す」で戻せます。プランAは消せません。</p>`;
+ const d=$('#dlg');d.onclose=null;d.showModal();$('#plX').onclick=()=>d.close();
+ $('#plSv').onclick=()=>{S.plans[k-1].name=(($('#plN').value||'').trim()||'案').slice(0,20);save();d.close();render()};
+ $('#plDel').onclick=e=>{const x=e.target;if(!x.dataset.ok){x.dataset.ok=1;x.textContent='もう一度押すと消します';return}
+  const o=cp(toStore());const pl=o.plans[k-1];o.undo=[...o.undo,{kind:'del',at:Date.now(),pos:k-1,label:`${planName(k)}を消しました`,plan:pl}].slice(-5);o.plans.splice(k-1,1);o.ui.plan=0;reStore(o);save();d.close();render();toast('消しました。「元に戻す」で戻せます')}}
+function undoLast(){const o=cp(toStore());const u=o.undo.pop();if(!u)return;
+ if(u.kind==='move'){o.order=u.A.order;o.dep=u.A.dep;o.info=u.A.info;o.dn=u.A.dn}
+ else{const at=Math.min(u.pos,o.plans.length);o.plans.splice(at,0,u.plan);if((o.ui.plan|0)>at)o.ui.plan++}
+ reStore(o);save();render();toast('元に戻しました')}
+function innOf(i){const o=S.order[i]||[];for(let k=o.length-1;k>=0;k--){const x=byId(o[k]);if(x&&isInn(x))return x.name}return ''}
+function dayDesc(i,c){const t=dayTowns(i);const inn=innOf(i);const last=isLast(i);
+ return {towns:t.join('・'),inn:last?(c.home?`${m2t(c.home.arr)} 家に着く`:''):(inn?'泊：'+inn:(c.rows.length?'泊：入っていない':'')),n:c.rows.length,end:c.used?m2t(c.end):'',drive:c.drive,dn:S.dn[i]||''}}
+function planSummary(k){return withPlan(k,()=>{const n=S.cfg.n;const days=[];let dr=0;for(let i=0;i<n;i++){const c=calc(i);dr+=c.drive;days.push({...dayDesc(i,c),key:JSON.stringify([S.order[i]||[],S.dep[i]||'',S.dn[i]||''])})}return {days,dr}})}
+function moveDayDlg(from,i,after){const A=planData(0),B=planData(from);const src=(B.order[i]||[]).slice();
+ const out=(A.order[i]||[]).filter(x=>!src.includes(x)).map(byId).filter(Boolean);
+ const other=[];(A.order||[]).forEach((d,j)=>{if(j!==i)d.forEach(x=>{if(src.includes(x)){const y=byId(x);if(y)other.push(`${y.name}（${dayDate(j)}から）`)}})});
+ const nm=a=>a.map(x=>esc(x.name)).join('、');
+ const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">${esc(dayDate(i))}を${esc(planName(from))}からプランAへ移す</h2>
+ <p class="note">プランAの${esc(dayDate(i))}を、${esc(planName(from))}の${esc(dayDate(i))}と同じ中身（場所・順番・出発時刻・時刻やメモ・この日のメモ）に入れ替えます。ほかの日はそのままです。</p>
+ <p class="note"><b>入る</b>：${src.length?nm(src.map(byId).filter(Boolean)):'なし（空の日になります）'}</p>
+ ${out.length?`<p class="note"><b>プランAのこの日から外れる</b>：${nm(out)}（日程から外れるだけで、消えはしません。行きたい所の印がある場所は、あとで別の日に入れられます）</p>`:''}
+ ${other.length?`<p class="note"><b>プランAのほかの日から、この日へ移る</b>：${other.map(esc).join('、')}</p>`:''}
+ <p class="note">あとで「元に戻す」を押すと、移す前のプランAに戻せます。</p>
+ <div class="flex"><button class="btn pri" id="mvY">プランAへ移す</button><button class="btn" id="mvN">やめる</button></div>`;
+ const d=$('#dlg');d.onclose=null;if(!d.open)d.showModal();$('#mvN').onclick=()=>{if(after)after();else d.close()};
+ $('#mvY').onclick=()=>{moveDay(from,i);if(after)after();else d.close();toast(`プランAの${dayDate(i)}を入れ替えました。「元に戻す」で戻せます`)}}
+function moveDay(from,i){const o=cp(toStore());const B=from===0?null:o.plans[from-1];if(!B)return;const n=S.cfg.n;
+ const src=(B.order[i]||[]).slice();
+ o.undo=[...o.undo,{kind:'move',at:Date.now(),label:`${dayDate(i)}を${planName(from)}からプランAへ移しました`,A:{order:cp(o.order),dep:cp(o.dep),info:cp(o.info),dn:cp(o.dn)}}].slice(-5);
+ while(o.order.length<n)o.order.push([]);
+ o.order=o.order.map((d,j)=>j===i?src.slice():d.filter(x=>!src.includes(x)));
+ while(o.dep.length<=i)o.dep.push('');while(o.dn.length<=i)o.dn.push('');
+ o.dep[i]=B.dep[i]||'';o.dn[i]=B.dn[i]||'';
+ src.forEach(id=>{if(B.info[id])o.info[id]=cp(B.info[id])});
+ reStore(o);stampMv();save();render()}
+function cmpDlg(right){const n=S.cfg.n;const k=S.ui.plan|0;let r=right||(k||1);if(r>S.plans.length)r=1;
+ const a=planSummary(0),b=planSummary(r);
+ const cell=x=>`${x.towns?esc(x.towns):'<span class="cd">（なし）</span>'}${x.inn?`<div class="cd">${esc(x.inn)}</div>`:''}${x.end?`<div class="cd">終わり ${esc(x.end)}・運転${esc(dur(x.drive))}</div>`:''}${x.dn?`<div class="cn">${esc(x.dn)}</div>`:''}`;
+ const rows=Array.from({length:n},(_,i)=>{const A=a.days[i],B=b.days[i];const df=A.key!==B.key;
+  return `<tr class="${df?'df':''}"><td>${esc(dayDate(i))}</td><td>${cell(A)}</td><td>${cell(B)}${df?`<div><button class="btn sm" data-mv="${i}">この日をAへ移す</button></div>`:''}</td></tr>`}).join('');
+ const sel=S.plans.length>1?`<label class="mini">右に出すプラン <select id="cmpR">${S.plans.map((p,j)=>`<option value="${j+1}"${j+1===r?' selected':''}>${esc(planName(j+1))}</option>`).join('')}</select></label>`:'';
+ const bd=$('#dlgBody');bd.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">プランを見比べる</h2>${sel}
+ <p class="note">色のついた日が、2つのプランで違う日です。「この日をAへ移す」で、その日だけをプランAに持ってこられます。</p>
+ <table class="cmp"><tr><th>日</th><th>${esc(planName(0))}</th><th>${esc(planName(r))}</th></tr>${rows}
+ <tr><td>運転の合計</td><td>${esc(dur(a.dr))}</td><td>${esc(dur(b.dr))}</td></tr></table>
+ <div class="flex" style="margin-top:10px"><button class="btn" id="cmpX">閉じる</button></div>`;
+ const d=$('#dlg');d.onclose=null;if(!d.open)d.showModal();$('#cmpX').onclick=()=>d.close();
+ const s=$('#cmpR');if(s)s.onchange=()=>cmpDlg(Number(s.value));
+ bd.querySelectorAll('[data-mv]').forEach(x=>x.onclick=()=>moveDayDlg(r,Number(x.dataset.mv),()=>cmpDlg(r)))}
 function rSet(){
  const h=S.cfg.home;
  $('#pSet').innerHTML=`
@@ -1396,7 +1618,7 @@ async function plOpen(p,btn){let r;btn.disabled=true;try{r=readFileObj(await(awa
   // その日にもう入っていた場所も、用意された順に並べ直す（ほかの場所は前に、宿は最後に残す）
   days.forEach(i=>{const o=S.order[i];if(!o)return;const pl=t.order[i].filter(id=>o.includes(id));if(pl.length<2)return;const set=new Set(pl),rest=o.filter(id=>!set.has(id)),inn=rest.filter(id=>isC(id)&&byId(id).kind==='宿');S.order[i]=[...rest.filter(id=>!inn.includes(id)),...pl,...inn]});
   d.close();if(days.length)S.ui.day=days[0];save();tab('pPlan');toast(n?`${n}か所を日程に足しました`:'足す場所はありませんでした（もう入っています）')}}
-function textOut(){const L=['旅程'];for(let i=0;i<S.cfg.n;i++){const c=calc(i);if(!c.used)continue;L.push('',`■ ${dayLabel(i)}　${m2t(c.dep)}発 ${c.st.name}`);c.rows.forEach((r,k)=>{const I=S.info[r.id]||{};L.push(`${k+1}. ${m2t(r.arr)}着〜${m2t(r.out)}発　${r.x?r.x.name:''}（移動${r.mv!=null?dur(r.mv):'？'}・滞在${dur(r.s)}・駐車場${I.park||'未確認'}）${I.fix?`　${I.fix}に着きたい`:''}${r.late?`　${r.late}分遅れ`:''}${I.memo?'　'+I.memo:''}`)});if(c.home)L.push(`${m2t(c.home.arr)} ${S.cfg.home.name||'出発地'}に帰着`);L.push(`終わり ${m2t(c.end)}・運転 ${dur(c.drive)}`)}return L.join('\n')}
+function textOut(){const L=['旅程'+((S.ui.plan|0)?'（'+planName(S.ui.plan|0)+'）':'')];for(let i=0;i<S.cfg.n;i++){const c=calc(i);if(!c.used)continue;L.push('',`■ ${dayLabel(i)}　${m2t(c.dep)}発 ${c.st.name}`);c.rows.forEach((r,k)=>{const I=S.info[r.id]||{};L.push(`${k+1}. ${m2t(r.arr)}着〜${m2t(r.out)}発　${r.x?r.x.name:''}（移動${r.mv!=null?dur(r.mv):'？'}・滞在${dur(r.s)}・駐車場${I.park||'未確認'}）${I.fix?`　${I.fix}に着きたい`:''}${r.late?`　${r.late}分遅れ`:''}${I.memo?'　'+I.memo:''}`)});if(c.home)L.push(`${m2t(c.home.arr)} ${S.cfg.home.name||'出発地'}に帰着`);L.push(`終わり ${m2t(c.end)}・運転 ${dur(c.drive)}`)}return L.join('\n')}
 function copy(t){if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});}
 let tt;function toast(m){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#16252b;color:#fff;padding:8px 14px;border-radius:999px;font-size:14px;z-index:30;transition:opacity .3s';document.body.appendChild(e)}e.textContent=m;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,1800)}
 // 文字の圧縮
@@ -1408,7 +1630,7 @@ function dlFile(name,text,type){const b=new Blob([text],{type});const u=URL.crea
 function canSendFile(type){try{return !!(navigator.canShare&&navigator.share&&navigator.canShare({files:[new File(['x'],'t.json',{type})]}))}catch(e){return false}}
 async function sendFile(name,text,type){try{await navigator.share({files:[new File([text],name,{type})],title:name});return true}catch(e){return e&&e.name==='AbortError'}}
 // ファイルに保存・読み込み
-function fileData(withHome){const o={app:'nenmatsu-tabi',v:1,savedAt:new Date().toISOString(),want:S.want,order:S.order,info:S.info,custom:S.custom,dep:S.dep,rt:{...S.rt},cfg:{...S.cfg}};
+function fileData(withHome){const T=toStore();const o={app:'nenmatsu-tabi',v:1,savedAt:new Date().toISOString(),want:T.want,order:T.order,info:T.info,custom:T.custom,dep:T.dep,dn:T.dn,plans:T.plans,rt:{...T.rt},cfg:{...T.cfg}};
  if(!withHome&&S.cfg.home){o.cfg.home=null;const h=S.cfg.home.lat.toFixed(4)+','+S.cfg.home.lon.toFixed(4);for(const k in o.rt)if(k.split('>').includes(h))delete o.rt[k]}
  return o}
 function fileSaveDlg(){const b=$('#dlgBody');const cs=canSendFile('application/json');
@@ -1420,7 +1642,7 @@ function fileSaveDlg(){const b=$('#dlgBody');const cs=canSendFile('application/j
  $('#fX').onclick=()=>d.close();$('#fDl').onclick=()=>{dlFile(nm(),mk(),'application/json');toast('保存しました')};const s=$('#fSend');if(s)s.onclick=async()=>{if(!await sendFile(nm(),mk(),'application/json')){dlFile(nm(),mk(),'application/json');toast('送れなかったので保存しました')}}}
 function readTxt(f){if(f.text)return f.text();return new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=ng;r.readAsText(f)})}
 function readFileObj(txt){const t=JSON.parse(txt);if(!t||typeof t!=='object'||t.app!=='nenmatsu-tabi')throw new Error('app');delete t.ui;return {savedAt:typeof t.savedAt==='string'?t.savedAt.slice(0,40):'',data:clean(t)}}
-function applyReplace(t){const ui=S.ui,rt=S.rt,home=S.cfg.home;S=t;S.rt={...rt,...t.rt};if(!S.cfg.home&&home)S.cfg.home=home;S.ui={...ui,tab:'pPlan'};stampMv();save()}
+function applyReplace(t){const ui=S.ui,rt=S.rt,home=S.cfg.home;S=t;delete S.A;S.rt={...rt,...t.rt};if(!S.cfg.home&&home)S.cfg.home=home;S.ui={...ui,tab:'pPlan',plan:0,b4new:0};stampMv();save()}
 function applyAdd(t){
  const map={};let seq=Date.now();const nid=()=>{let id;do{id='c'+(seq++)}while(byId(id));return id};
  t.custom.forEach(c=>{const same=S.custom.find(x=>x.name===c.name&&x.kind===c.kind&&x.lat===c.lat&&x.lon===c.lon);if(same){map[c.id]=same.id;return}const id=byId(c.id)?nid():c.id;map[c.id]=id;S.custom.push({...c,id})});
@@ -1446,15 +1668,15 @@ function snap(withHome){nDays();const days=[];
   const H=c.st.id==='home';const st=H?(withHome&&S.cfg.home?{n:S.cfg.home.name||'出発地',la:r4(S.cfg.home.lat),lo:r4(S.cfg.home.lon)}:{n:S.cfg.home?'自宅':'出発地'}):{n:c.st.name,la:r4(c.st.lat),lo:r4(c.st.lon)};
   const rows=c.rows.map(r=>{const I=S.info[r.id]||{};const x=r.x||{};return {n:x.name||'',c:isC(r.id)?x.kind:(x.cat||''),a:r.arr,o:r.out,mv:r.mv,src:r.mv==null?'':r.manual?'手入力':r.e&&r.e.src==='道路'?'道路':'目安',s:r.s,w:r.wait,l:r.late,p:I.park||'未確認',f:I.fix||'',m:I.memo||'',la:r4(x.lat),lo:r4(x.lon)}});
   days.push({i,lb:dayLabel(i),dt,dep:c.dep,st,rows,h:c.home?{a:c.home.arr,mv:c.home.e.min,n:withHome?(S.cfg.home.name||'出発地'):'自宅'}:null,end:c.end,dr:c.drive,km:Math.round(c.dist)})}
- return {made:new Date().toISOString(),days}}
+ return {made:new Date().toISOString(),pn:(S.ui.plan|0)?planName(S.ui.plan|0):'',days}}
 function cleanSnap(o){const N=v=>{if(v===null||v===''||v===undefined)return null;v=Number(v);return isFinite(v)?Math.max(-1e5,Math.min(1e5,v)):null};const T=(v,n)=>String(v??'').slice(0,n);const G=(a,b)=>{a=N(a);b=N(b);return a!=null&&b!=null&&Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null};
  const days=(o&&Array.isArray(o.days)?o.days:[]).slice(0,30).map(d=>{d=d||{};const st=d.st||{};return {i:Math.max(0,Math.min(29,Math.round(N(d.i)||0))),lb:T(d.lb,40),dt:/^\d{4}-\d\d-\d\d$/.test(d.dt||'')?d.dt:'',dep:N(d.dep),st:{n:T(st.n,60),g:G(st.la,st.lo)},
   rows:(Array.isArray(d.rows)?d.rows:[]).slice(0,40).map(r=>{r=r||{};return {n:T(r.n,60),c:T(r.c,30),a:N(r.a),o:N(r.o),mv:N(r.mv),src:['手入力','道路','目安'].includes(r.src)?r.src:'',s:N(r.s),w:N(r.w),l:N(r.l),p:['あり','なし','未確認'].includes(r.p)?r.p:'未確認',f:/^\d\d:\d\d$/.test(r.f||'')?r.f:'',m:T(r.m,200),g:G(r.la,r.lo)}}),
   h:d.h&&N(d.h.a)!=null?{a:N(d.h.a),mv:N(d.h.mv),n:T(d.h.n,40)||'自宅'}:null,end:N(d.end),dr:N(d.dr),km:N(d.km)}});
- return {made:T(o&&o.made,40),days}}
+ return {made:T(o&&o.made,40),pn:T(o&&o.pn,30),days}}
 const gmapG=g=>g?`https://www.google.com/maps/search/?api=1&query=${g[0]},${g[1]}`:'';
 const srcTxt={手入力:'手入力',道路:'道路で計算',目安:'目安'};
-function viewHTML(v){let h='<h1>旅程表</h1>';const md=new Date(v.made);if(!isNaN(md))h+=`<p class="note">${md.getMonth()+1}/${md.getDate()} ${md.getHours()}:${pad2(md.getMinutes())}時点の旅程です。時刻は目安です。</p>`;
+function viewHTML(v){let h=`<h1>旅程表${v.pn?'（'+esc(v.pn)+'）':''}</h1>`;const md=new Date(v.made);if(!isNaN(md))h+=`<p class="note">${md.getMonth()+1}/${md.getDate()} ${md.getHours()}:${pad2(md.getMinutes())}時点の旅程です。時刻は目安です。</p>`;
  if(!v.days.length)h+='<p class="note">日程に入っている場所がありません。</p>';
  v.days.forEach(d=>{const nm=(n,g)=>g?`<a href="${esc(gmapG(g))}" target="_blank" rel="noopener">${esc(n)}</a>`:esc(n);
   h+=`<section class="vday"><h2>${esc(d.lb)}</h2><div class="vhd">${esc(m2t(d.dep))} ${nm(d.st.n,d.st.g)} を出発</div>`;
@@ -1484,9 +1706,9 @@ function openViewer(v,link){const home=VW&&!VW.link?VW.home:false;VW={link,home,
  const H=$('#vH');if(H)H.onchange=()=>{VW.home=H.checked;openViewer(null,false)};
  const L=$('#vL');if(L)L.onclick=async()=>{const u=location.href.split('#')[0]+'#v='+(await pk(JSON.stringify(VW.v)));const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">見るだけリンク</h2><p class="note">このリンクを開くと、この旅程表が見られます。開いた人のスマホの旅程は変わりません。${VW.home?'家の場所が入っています。':'家の場所は入っていません。'}</p><textarea readonly>${esc(u)}</textarea><div class="flex" style="margin-top:8px">${navigator.share?'<button class="btn pri" id="vS">送る</button>':''}<button class="btn" id="vCp">コピー</button><button class="btn" id="vXX">閉じる</button></div>`;const d=$('#dlg');d.showModal();$('#vXX').onclick=()=>d.close();$('#vCp').onclick=()=>{copy(u);toast('コピーしました')};const s=$('#vS');if(s)s.onclick=()=>navigator.share({title:'旅程表',url:u}).catch(()=>{})}}
 // 画面
-async function boot(){const mv=location.hash.match(/^#v=([zj][A-Za-z0-9_-]+)$/);if(mv){try{openViewer(cleanSnap(JSON.parse(await upk(mv[1]))),true)}catch(e){toast('旅程表を開けませんでした')}}const m=location.hash.match(/^#p=([zj][A-Za-z0-9_-]+)$/);if(m){try{const t=await unpack(m[1]);const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">共有された旅程</h2><p class="note">このリンクの旅程を読み込みますか？このスマホに今ある旅程は置き換わります。</p><div class="flex"><button class="btn pri" id="lY">読み込む</button><button class="btn" id="lN">やめる</button></div>`;const d=$('#dlg');d.showModal();$('#lY').onclick=()=>{const ui=S.ui,rt=S.rt;S=t;S.rt={...rt,...t.rt};S.ui={...ui,tab:'pPlan'};stampMv();save();d.close();history.replaceState(null,'',location.pathname);tab('pPlan')};$('#lN').onclick=()=>{d.close();history.replaceState(null,'',location.pathname)}}catch(e){toast('共有リンクを読み込めませんでした')}}
- stampMv();save();tab(S.ui.tab||'pPick')}
-window.__T={get S(){return S},seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est,fileData,readFileObj,applyReplace,applyAdd,snap,cleanSnap,viewHTML,makeICS,openViewer,closeViewer,pk,upk,drawPick,drawPlan,flyTo,nearby,get NB(){return NB},get MK(){return MK},catIx,CATS,LF,dayPick,townOf,dayDate,get MAP(){return MAP}};
+async function boot(){const mv=location.hash.match(/^#v=([zj][A-Za-z0-9_-]+)$/);if(mv){try{openViewer(cleanSnap(JSON.parse(await upk(mv[1]))),true)}catch(e){toast('旅程表を開けませんでした')}}const m=location.hash.match(/^#p=([zj][A-Za-z0-9_-]+)$/);if(m){try{const t=await unpack(m[1]);const b=$('#dlgBody');b.innerHTML=`<h2 style="margin:0 0 8px;font-size:17px">共有された旅程</h2><p class="note">このリンクの旅程を読み込みますか？このスマホに今ある旅程は置き換わります。</p><div class="flex"><button class="btn pri" id="lY">読み込む</button><button class="btn" id="lN">やめる</button></div>`;const d=$('#dlg');d.showModal();$('#lY').onclick=()=>{const ui=S.ui,rt=S.rt;S=t;delete S.A;S.rt={...rt,...t.rt};S.ui={...ui,tab:'pPlan',plan:0,b4new:0};stampMv();save();d.close();history.replaceState(null,'',location.pathname);tab('pPlan')};$('#lN').onclick=()=>{d.close();history.replaceState(null,'',location.pathname)}}catch(e){toast('共有リンクを読み込めませんでした')}}
+ stampMv();autoShikoku();save();tab(S.ui.tab||'pPick')}
+window.__T={get S(){return S},toStore,switchPlan,makeShikoku,makeKyoto,makeShikokuKyoto,autoShikoku,moveDay,undoLast,planSummary,planData,cmpDlg,moveDayDlg,plAddDlg,plEdDlg,addPlan,seiri,road,rtKey,stampMv,gleg,calc,optDay,autoAssign,moveTo,packURL,unpack,textOut,est,fileData,readFileObj,applyReplace,applyAdd,snap,cleanSnap,viewHTML,makeICS,openViewer,closeViewer,pk,upk,drawPick,drawPlan,flyTo,nearby,get NB(){return NB},get MK(){return MK},catIx,CATS,LF,dayPick,townOf,dayDate,get MAP(){return MAP}};
 boot();
 })();
 </script>
